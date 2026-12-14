@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#6B242B" />
-  <title>VeriFlow AntiFraud — Проверка продавцов и антифрод-система</title>
+  <title>VeriFlow — AntiFraud &amp; AI Anti-Fraud</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -18,7 +18,7 @@
   <div id="role-gateway" class="gateway-screen">
     <div class="gateway-topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">VF</div>
+        <div class="brand-shield" id="gw-logo-slot"></div>
         <div>
           <div class="brand-name">AntiFraud</div>
           <div class="brand-sub" data-i18n="gwBrandSub">VeriFlow Dual-Role Security</div>
@@ -39,7 +39,7 @@
         <span class="pill-badge" data-i18n="gwPill">Двойная защита сделок</span>
         <h1 class="gateway-title" data-i18n="gwTitle">Выберите режим работы в VeriFlow</h1>
         <p class="gateway-subtitle" data-i18n="gwSubtitle">
-          Защита покупателей от недобросовестных продавцов и ML-мониторинг платежей для бизнеса в одном решении.
+          Проверка магазинов и соцсетей для покупателей + AI Anti-Fraud панель контроля заказов для бизнеса.
         </p>
       </div>
 
@@ -48,7 +48,7 @@
           <div class="role-kicker" data-i18n="gwBuyerKicker">ДЛЯ ПОКУПАТЕЛЕЙ</div>
           <h2 class="role-title" data-i18n="gwBuyerTitle">Я Покупатель</h2>
           <p class="role-desc" data-i18n="gwBuyerDesc">
-            Проверяйте продавцов в Instagram, Telegram и на маркетплейсах до перевода денег. Индекс доверия 0–100, анализ цены, возраста аккаунта и жалоб сообщества.
+            Проверяйте магазины в Instagram, Telegram, WB и Ozon до оплаты. Индекс доверия 0–100, анализ скидок и жалобы покупателей.
           </p>
           <ul class="role-list" id="gw-buyer-points"></ul>
           <button type="button" id="btn-enter-buyer" class="btn-primary full-width" data-i18n="gwBuyerBtn">
@@ -57,10 +57,10 @@
         </article>
 
         <article class="role-card">
-          <div class="role-kicker" data-i18n="gwSellerKicker">ДЛЯ БИЗНЕСА И КОМАНД</div>
+          <div class="role-kicker" data-i18n="gwSellerKicker">ДЛЯ БИЗНЕСА (AI ANTI-FRAUD)</div>
           <h2 class="role-title" data-i18n="gwSellerTitle">Я Продавец / Бизнес</h2>
           <p class="role-desc" data-i18n="gwSellerDesc">
-            Гибридный антифрод-скоринг транзакций (ML + 7 правил), защита от перебора карт, настройка порогов и подтверждение новых IP-адресов (IP Guard).
+            Мониторинг заказов в реальном времени, ручная проверка подозрительных платежей, настройка правил защиты, интеграции и IP Guard.
           </p>
           <ul class="role-list" id="gw-seller-points"></ul>
           <button type="button" id="btn-enter-seller" class="btn-outline full-width" data-i18n="gwSellerBtn">
@@ -71,23 +71,21 @@
     </main>
   </div>
 
-  <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="app-shell is-hidden">
-    <header class="topbar">
-      <div class="container topbar-inner">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">VF</div>
-          <div>
-            <div class="brand-name">AntiFraud</div>
-            <div class="brand-sub" id="nav-role-badge">Buyer Mode</div>
-          </div>
-        </div>
+  <!-- BUYER SHELL (IMG_6372.PNG) -->
+  <div id="buyer-shell" class="app-shell is-hidden">
+    <header class="buyer-header">
+      <div class="container buyer-header-inner">
+        <button type="button" id="buyer-brand-btn" class="brand brand-btn">
+          <div class="brand-shield" id="buyer-logo-slot"></div>
+          <span class="brand-name-lg">AntiFraud</span>
+        </button>
 
-        <nav class="nav-tabs" id="desktop-nav" aria-label="Primary navigation"></nav>
+        <nav class="buyer-nav" id="buyer-desktop-nav" aria-label="Buyer navigation"></nav>
 
         <div class="header-actions">
-          <span class="ip-chip mono hide-mobile" id="hdr-ip-badge">194.152.38.14 · KG</span>
-          <button type="button" id="btn-switch-role" class="btn-ghost" data-i18n="switchRoleBtn">Сменить роль</button>
+          <span class="ip-chip mono hide-mobile" id="buyer-ip-badge">194.152.38.14 · KG</span>
+          <button type="button" id="buyer-bell-btn" class="icon-btn" aria-label="Notifications"></button>
+          <button type="button" class="btn-ghost js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
           <div class="lang-switch" role="group" aria-label="Language switcher">
             <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
             <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -96,65 +94,57 @@
       </div>
     </header>
 
-    <main class="container main-content">
-      <!-- BUYER TAB 1: HOME / CHECKER -->
+    <main class="container buyer-main">
+      <!-- BUYER VIEW 1: ГЛАВНАЯ (IMG_6372.PNG) -->
       <section id="panel-buyer-home" class="tab-panel">
-        <div class="hero-card">
-          <div class="hero-inner">
-            <span class="pill-badge" data-i18n="bhBadge">Проверка продавцов перед покупкой</span>
-            <h1 class="hero-title" data-i18n="bhTitle">Узнай, можно ли доверять продавцу перед покупкой</h1>
-            <p class="hero-subtitle" data-i18n="bhSubtitle">
-              Вставьте ссылку на сайт, Instagram/Telegram-профиль или никнейм магазина. Движок оценит цену, возраст, реквизиты и жалобы покупателей за доли секунды.
+        <div class="buyer-hero-grid">
+          <div class="buyer-hero-left">
+            <span class="pill-badge" data-i18n="bhPill">Для покупателей</span>
+            <h1 class="buyer-h1">
+              <span data-i18n="bhTitleLine1">Проверь магазин</span><br />
+              <span data-i18n="bhTitlePre">перед </span><span class="accent-text" data-i18n="bhTitleAccent">покупкой</span>
+            </h1>
+            <p class="buyer-sub" data-i18n="bhSubtitle">
+              Вставьте ссылку на сайт, Instagram/Telegram-профиль или карточку маркетплейса. За секунду оценим индекс доверия, цену и жалобы.
             </p>
 
-            <form id="buyer-check-form" class="hero-form">
+            <form id="buyer-check-form" class="buyer-search-wrap">
               <div class="hero-search-row">
                 <input
                   id="bc-target"
                   type="text"
                   class="input hero-input mono"
-                  value="@tech_discount_kg"
+                  value="shop.bags.kg"
                   placeholder="https://... или @username"
                   autocomplete="off"
                 />
                 <button type="submit" class="btn-primary hero-submit" data-i18n="bhCheckBtn">Проверить →</button>
               </div>
 
-              <div class="platform-strip">
-                <button type="button" class="platform-chip is-active" data-platform="instagram">Instagram</button>
-                <button type="button" class="platform-chip" data-platform="telegram">Telegram</button>
-                <button type="button" class="platform-chip" data-platform="wildberries">Wildberries</button>
-                <button type="button" class="platform-chip" data-platform="ozon">Ozon</button>
-                <button type="button" class="platform-chip" data-platform="marketplace">Lalafo / Avito</button>
-              </div>
-
-              <div class="presets-bar">
-                <span class="field-label uppercase-label" data-i18n="bhPresetsLabel">Быстрые сценарии</span>
-                <div class="presets-row" id="buyer-presets"></div>
-              </div>
+              <div class="platforms-row" id="bh-platforms-row"></div>
 
               <div class="details-toggle-row">
+                <div class="presets-row" id="buyer-presets"></div>
                 <button type="button" id="bc-toggle-details" class="btn-ghost" data-i18n="bhToggleDetails">
                   Параметры сделки ▾
                 </button>
-                <div class="hint-row" id="bc-target-hints"></div>
               </div>
 
-              <div id="bc-deal-details" class="deal-details">
+              <div id="bc-deal-details" class="deal-details is-hidden">
                 <div class="grid-3">
                   <div class="field-group">
                     <label class="field-label" for="bc-seller-price" data-i18n="bcSellerPrice">Цена продавца</label>
-                    <input id="bc-seller-price" type="number" step="0.01" min="0.01" class="input mono" value="420" />
+                    <input id="bc-seller-price" type="number" step="0.01" min="0.01" class="input mono" value="4500" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-market-price" data-i18n="bcMarketPrice">Рыночная цена</label>
-                    <input id="bc-market-price" type="number" step="0.01" min="0.01" class="input mono" value="1100" />
+                    <input id="bc-market-price" type="number" step="0.01" min="0.01" class="input mono" value="4800" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-currency" data-i18n="bcCurrency">Валюта</label>
                     <select id="bc-currency" class="input mono">
+                      <option value="KGS">KGS (сом)</option>
                       <option value="USD">USD</option>
-                      <option value="KGS">KGS</option>
                       <option value="KZT">KZT</option>
                       <option value="RUB">RUB</option>
                       <option value="EUR">EUR</option>
@@ -164,90 +154,128 @@
 
                 <div class="grid-3">
                   <div class="field-group">
-                    <label class="field-label" for="bc-age" data-i18n="bcAge">Возраст аккаунта/сайта (дн.)</label>
-                    <input id="bc-age" type="number" min="0" class="input mono" value="12" />
+                    <label class="field-label" for="bc-age" data-i18n="bcAge">Возраст (дн.)</label>
+                    <input id="bc-age" type="number" min="0" class="input mono" value="410" />
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="bc-reviews" data-i18n="bcReviews">Количество отзывов</label>
-                    <input id="bc-reviews" type="number" min="0" class="input mono" value="2" />
+                    <label class="field-label" for="bc-reviews" data-i18n="bcReviews">Отзывов</label>
+                    <input id="bc-reviews" type="number" min="0" class="input mono" value="148" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-rating" data-i18n="bcRating">Рейтинг (0–5)</label>
-                    <input id="bc-rating" type="number" step="0.1" min="0" max="5" class="input mono" value="3.1" />
+                    <input id="bc-rating" type="number" step="0.1" min="0" max="5" class="input mono" value="4.9" />
                   </div>
                 </div>
 
                 <div class="field-group">
-                  <label class="field-label" for="bc-email" data-i18n="bcEmail">Контактный email продавца (если есть)</label>
-                  <input id="bc-email" type="text" class="input" value="sales@tempmail.com" />
+                  <label class="field-label" for="bc-email" data-i18n="bcEmail">Email продавца (если есть)</label>
+                  <input id="bc-email" type="text" class="input" value="hello@bags.kg" />
                 </div>
 
                 <div class="checkbox-grid">
                   <label class="toggle-inline">
-                    <input type="checkbox" id="bc-prepay" checked />
+                    <input type="checkbox" id="bc-prepay" />
                     <span data-i18n="bcPrepay">Требует 100% предоплату</span>
                   </label>
                   <label class="toggle-inline">
-                    <input type="checkbox" id="bc-no-pickup" checked />
-                    <span data-i18n="bcNoPickup">Отказ от самовывоза / осмотра</span>
+                    <input type="checkbox" id="bc-no-pickup" />
+                    <span data-i18n="bcNoPickup">Отказ от самовывоза</span>
                   </label>
                   <label class="toggle-inline">
-                    <input type="checkbox" id="bc-personal-card" checked />
+                    <input type="checkbox" id="bc-personal-card" />
                     <span data-i18n="bcPersonalCard">Перевод на личную карту (P2P)</span>
                   </label>
                   <label class="toggle-inline">
-                    <input type="checkbox" id="bc-stock-photos" checked />
+                    <input type="checkbox" id="bc-stock-photos" />
                     <span data-i18n="bcStockPhotos">Подозрение на стоковые фото</span>
                   </label>
                 </div>
               </div>
             </form>
           </div>
-        </div>
 
-        <div class="metrics-strip">
-          <div class="metric-card">
-            <div class="metric-value mono">18 000+</div>
-            <div class="metric-label" data-i18n="bhStatChecks">проверок магазинов и аккаунтов</div>
+          <div class="buyer-hero-center">
+            <div class="hero-orb">
+              <div class="tilted-browser">
+                <div class="browser-dots">
+                  <span></span><span></span><span></span>
+                </div>
+                <div class="browser-body" id="hero-illustration-slot"></div>
+                <div class="browser-shield-badge" id="hero-shield-slot"></div>
+              </div>
+            </div>
           </div>
-          <div class="metric-card">
-            <div class="metric-value mono">92%</div>
-            <div class="metric-label" data-i18n="bhStatAccuracy">точность выявления скам-витрин</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-value mono">&lt; 1 ms</div>
-            <div class="metric-label" data-i18n="bhStatSpeed">скоринг на гибридном движке</div>
-          </div>
+
+          <aside class="how-card">
+            <h2 class="card-title" data-i18n="bhHowTitle">Как это работает?</h2>
+            <div class="how-steps" id="bh-how-steps"></div>
+          </aside>
         </div>
 
         <div class="grid-4" id="bh-advantages"></div>
 
-        <div class="card stack-md">
-          <h2 class="card-title" data-i18n="bhHowTitle">Как работает проверка</h2>
-          <div class="grid-3" id="bh-steps"></div>
+        <div class="buyer-bottom-grid">
+          <div class="card sample-result-card" id="bh-sample-card">
+            <div class="sample-head">
+              <div>
+                <div class="section-mini-title" data-i18n="bhSampleTitle">Пример результата проверки</div>
+                <div class="sample-domain mono">shop.bags.kg</div>
+              </div>
+              <span class="badge badge-approve" data-i18n="bhSampleBadge">Низкий риск</span>
+            </div>
+            <div class="sample-score-row">
+              <div>
+                <span class="sample-score mono">82</span>
+                <span class="sample-denom mono">/100</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fill-approve" style="width: 82%"></div>
+              </div>
+            </div>
+            <div class="sample-tags">
+              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag1">Возраст 410 дн.</span>
+              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag2">148 отзывов · 4.9</span>
+              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag3">0 жалоб в базе</span>
+            </div>
+            <button type="button" id="btn-open-sample-report" class="btn-outline" data-i18n="bhSampleBtn">
+              Открыть полный отчёт →
+            </button>
+          </div>
+
+          <div class="blush-tips-card">
+            <div class="blush-top">
+              <div class="blush-icon" id="blush-bag-slot"></div>
+              <div>
+                <h3 class="card-title" data-i18n="bhTipsTitle">Советы для безопасных покупок</h3>
+                <p class="card-subtitle" data-i18n="bhTipsDesc">
+                  Чек-листы для маркетплейсов, соцсетей и крипто-площадок перед оплатой.
+                </p>
+              </div>
+            </div>
+            <button type="button" id="btn-read-tips" class="btn-primary" data-i18n="bhTipsBtn">Читать советы →</button>
+          </div>
         </div>
 
-        <div class="card safety-banner">
-          <div>
-            <h2 class="card-title" data-i18n="bhSafetyTitle">Безопасность до первого перевода</h2>
-            <p class="card-subtitle" data-i18n="bhSafetyDesc">
-              VeriFlow не запрашивает реквизиты вашей карты. Мы анализируем только публичные параметры продавца и условия сделки.
-            </p>
+        <div class="pro-banner">
+          <div class="pro-left">
+            <div class="pro-crown" id="pro-crown-slot"></div>
+            <div>
+              <h2 class="pro-title" data-i18n="bhProTitle">Больше возможностей с Pro</h2>
+              <ul class="pro-checks" id="bh-pro-checks"></ul>
+            </div>
           </div>
-          <button type="button" id="btn-open-guide-from-home" class="btn-outline" data-i18n="bhSafetyBtn">
-            Открыть гайд по категориям →
-          </button>
+          <button type="button" id="btn-try-pro" class="btn-cream" data-i18n="bhProBtn">Попробовать Pro →</button>
         </div>
       </section>
 
-      <!-- BUYER TAB 2: TRUST SCORE RESULT -->
+      <!-- BUYER VIEW 2: ПРОВЕРКА (3-TAB REPORT) -->
       <section id="panel-buyer-result" class="tab-panel">
         <div class="section-head head-row">
           <div>
-            <h1 class="page-title" data-i18n="brTitle">Отчёт о надёжности продавца</h1>
+            <h1 class="page-title" data-i18n="brTitle">Результат проверки продавца</h1>
             <p class="page-subtitle mono" id="br-target-sub">—</p>
           </div>
-          <button type="button" id="btn-back-buyer-home" class="btn-outline" data-i18n="brNewCheck">← Новая проверка</button>
+          <button type="button" id="btn-back-buyer-home" class="btn-outline" data-i18n="brNewCheck">← На главную</button>
         </div>
 
         <div class="card trust-hero-card">
@@ -258,7 +286,7 @@
               <span class="trust-denom mono">/ 100</span>
             </div>
             <div class="progress-track">
-              <div id="br-trust-bar" class="progress-fill" style="width: 82%"></div>
+              <div id="br-trust-bar" class="progress-fill fill-approve" style="width: 82%"></div>
             </div>
           </div>
 
@@ -295,17 +323,15 @@
           <div id="br-pane-overview" class="subtab-pane is-active">
             <div id="br-overview-summary" class="stack-sm"></div>
           </div>
-
           <div id="br-pane-details" class="subtab-pane">
             <div id="br-factors-list" class="factors-list"></div>
           </div>
-
           <div id="br-pane-recs" class="subtab-pane">
             <ul id="br-recs-list" class="steps-list"></ul>
           </div>
 
           <div class="feedback-bar">
-            <span class="card-subtitle" data-i18n="brFeedbackHint">Помогите другим покупателям: обновите статус этого продавца в локальной базе жалоб.</span>
+            <span class="card-subtitle" data-i18n="brFeedbackHint">Обновите репутацию продавца в базе сообщества:</span>
             <div class="feedback-actions">
               <button type="button" id="btn-report-scam" class="btn-danger-outline" data-i18n="brReportScam">Сообщить об обмане</button>
               <button type="button" id="btn-confirm-trust" class="btn-safe-outline" data-i18n="brConfirmTrust">Подтвердить надёжность</button>
@@ -314,12 +340,27 @@
         </div>
       </section>
 
-      <!-- BUYER TAB 3: GUIDE + HISTORY + BLOG -->
-      <section id="panel-buyer-guide" class="tab-panel">
+      <!-- BUYER VIEW 3: ИСТОРИЯ ПРОВЕРОК -->
+      <section id="panel-buyer-history" class="tab-panel">
+        <div class="section-head head-row">
+          <div>
+            <h1 class="page-title" data-i18n="bhHistTitle">История проверок</h1>
+            <p class="page-subtitle" data-i18n="bhHistSubtitle">Сохранённые отчёты по продавцам и жалобы сообщества.</p>
+          </div>
+          <button type="button" id="btn-clear-buyer-history" class="btn-outline" data-i18n="bhHistClear">Очистить историю</button>
+        </div>
+
+        <div class="card">
+          <div id="buyer-history-list" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- BUYER VIEW 4: СОВЕТЫ (GUIDE + ARTICLES) -->
+      <section id="panel-buyer-tips" class="tab-panel">
         <div class="section-head">
           <div>
-            <h1 class="page-title" data-i18n="guideTitle">Гайд по проверке категорий магазинов</h1>
-            <p class="page-subtitle" data-i18n="guideSubtitle">Признаки надёжности, красные флаги, интерактивный чек-лист и связь с правилами VeriFlow.</p>
+            <h1 class="page-title" data-i18n="guideTitle">Советы и гайд по проверке магазинов</h1>
+            <p class="page-subtitle" data-i18n="guideSubtitle">6 категорий магазинов, чек-листы перед оплатой и разборы популярных схем.</p>
           </div>
         </div>
 
@@ -361,283 +402,519 @@
             <div id="guide-rules-list" class="rules-map-list"></div>
           </div>
         </div>
-      </section>
-
-      <section id="panel-buyer-history" class="tab-panel">
-        <div class="section-head head-row">
-          <div>
-            <h1 class="page-title" data-i18n="bhHistTitle">История проверок</h1>
-            <p class="page-subtitle" data-i18n="bhHistSubtitle">Сохранённые отчёты по продавцам в текущей сессии и жалобы сообщества.</p>
-          </div>
-          <button type="button" id="btn-clear-buyer-history" class="btn-outline" data-i18n="bhHistClear">Очистить историю</button>
-        </div>
-
-        <div class="card">
-          <div id="buyer-history-list" class="history-list"></div>
-        </div>
-      </section>
-
-      <section id="panel-buyer-blog" class="tab-panel">
-        <div class="section-head">
-          <div>
-            <h1 class="page-title" data-i18n="blogTitle">База знаний о безопасности покупок</h1>
-            <p class="page-subtitle" data-i18n="blogSubtitle">Практические разборы схем обмана в соцсетях, P2P и на маркетплейсах.</p>
-          </div>
-        </div>
 
         <div class="grid-3" id="blog-articles-grid"></div>
-
-        <div class="card safety-banner">
-          <div>
-            <h2 class="card-title" data-i18n="blogProTitle">Для команд и маркетплейсов</h2>
-            <p class="card-subtitle" data-i18n="blogProDesc">
-              Переключитесь в режим Продавца, чтобы протестировать 8-признаковый ML-ансамбль и API-интеграцию с Rust-бэкендом.
-            </p>
-          </div>
-          <button type="button" id="btn-blog-to-seller" class="btn-primary" data-i18n="blogProBtn">
-            Перейти в Seller Mode →
-          </button>
-        </div>
       </section>
+    </main>
 
-      <!-- SELLER TAB 1: CHECKOUT RISK SIMULATOR -->
-      <section id="panel-seller-scorer" class="tab-panel">
-        <div class="section-head head-row">
+    <nav class="mobile-bottom-nav" id="buyer-mobile-nav" aria-label="Buyer mobile navigation"></nav>
+  </div>
+
+  <!-- SELLER SHELL (AI ANTI-FRAUD — 5260510149720352870.jpg) -->
+  <div id="seller-shell" class="seller-layout is-hidden">
+    <aside class="seller-sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-shield" id="seller-logo-slot"></div>
           <div>
-            <h1 class="page-title" data-i18n="scorerTitle">Симулятор антифрод-скоринга (Seller Mode)</h1>
-            <p class="page-subtitle" data-i18n="scorerSubtitle">Клиентская копия 8 ML-признаков и 7 правил VeriFlow с реальным замером времени.</p>
-          </div>
-
-          <div class="backend-connect">
-            <label class="toggle-inline">
-              <input type="checkbox" id="backend-toggle" />
-              <span data-i18n="scorerBackendToggle">Локальный Rust API (127.0.0.1:8000)</span>
-            </label>
-            <span id="backend-status" class="status-pill mono">Offline</span>
+            <div class="brand-name-lg">AI Anti-Fraud</div>
+            <div class="brand-sub">VeriFlow Engine</div>
           </div>
         </div>
 
-        <div class="card presets-card">
-          <div class="field-label uppercase-label" data-i18n="scorerPresetsLabel">Сценарии транзакций</div>
-          <div class="presets-row" id="tx-presets"></div>
+        <nav class="sidebar-nav" id="seller-sidebar-nav" aria-label="Seller navigation"></nav>
+      </div>
+
+      <div class="sidebar-help-card">
+        <div class="help-title" data-i18n="sellerHelpTitle">Нужна помощь?</div>
+        <p class="help-desc" data-i18n="sellerHelpDesc">Свяжитесь с командой VeriFlow или изучите документацию.</p>
+        <button type="button" id="btn-open-support-modal" class="btn-outline full-width" data-i18n="sellerHelpBtn">
+          Центр поддержки
+        </button>
+      </div>
+    </aside>
+
+    <div class="seller-content-wrap">
+      <header class="seller-topbar">
+        <div class="seller-topbar-left">
+          <span class="store-select mono" data-i18n="sellerStoreName">Мой магазин ⌄</span>
+          <span class="demo-badge mono" data-i18n="sellerDemoBadge">ДЕМО-ДАННЫЕ</span>
         </div>
 
-        <div class="split-grid">
-          <div class="card form-card">
-            <form id="tx-scorer-form" class="stack-md">
-              <div class="grid-3">
-                <div class="field-group">
-                  <label class="field-label" for="tx-amount" data-i18n="txAmount">Сумма</label>
-                  <input id="tx-amount" type="number" step="0.01" min="0.01" class="input mono" value="84.50" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-currency" data-i18n="txCurrency">Валюта</label>
-                  <select id="tx-currency" class="input mono">
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="KZT">KZT</option>
-                    <option value="RUB">RUB</option>
-                    <option value="KGS">KGS</option>
-                  </select>
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-category" data-i18n="txCategory">Категория мерчанта</label>
-                  <select id="tx-category" class="input"></select>
-                </div>
-              </div>
+        <div class="header-actions">
+          <span class="ip-chip mono hide-mobile" id="seller-ip-badge">194.152.38.14 · KG</span>
+          <button type="button" id="seller-bell-btn" class="icon-btn" aria-label="Alerts"></button>
+          <button type="button" class="btn-ghost js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
+          <div class="lang-switch" role="group" aria-label="Language switcher">
+            <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+      </header>
 
-              <div class="grid-2">
-                <div class="field-group">
-                  <label class="field-label" for="tx-email" data-i18n="txEmail">Email покупателя</label>
-                  <input id="tx-email" type="email" class="input" value="claire.bennett@gmail.com" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-card-country" data-i18n="txCardCountry">Страна карты</label>
-                  <input id="tx-card-country" type="text" maxlength="4" class="input mono uppercase" value="US" />
-                </div>
-              </div>
-
-              <div class="grid-3 align-end">
-                <div class="field-group">
-                  <label class="field-label" for="tx-ip" data-i18n="txIpAddress">IP-адрес</label>
-                  <input id="tx-ip" type="text" class="input mono" value="172.58.12.44" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-ip-country" data-i18n="txIpCountry">Страна IP</label>
-                  <input id="tx-ip-country" type="text" maxlength="8" class="input mono uppercase" value="US" />
-                </div>
-                <div class="field-group">
-                  <button type="button" id="tx-use-my-ip" class="btn-outline full-width" data-i18n="txUseMyIp" disabled>Подставить мой IP</button>
-                </div>
-              </div>
-
-              <div class="grid-3">
-                <div class="field-group">
-                  <label class="field-label" for="tx-age" data-i18n="txAccountAge">Возраст аккаунта (дн.)</label>
-                  <input id="tx-age" type="number" min="0" class="input mono" value="420" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-hour" data-i18n="txHour">Час операции (0-23)</label>
-                  <input id="tx-hour" type="number" min="0" max="23" class="input mono" value="14" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="tx-velocity" data-i18n="txVelocity">Частота (10 мин)</label>
-                  <input id="tx-velocity" type="number" min="0" max="50" class="input mono" value="0" />
-                </div>
-              </div>
-
-              <label class="toggle-inline">
-                <input type="checkbox" id="tx-new-device" />
-                <span data-i18n="txNewDevice">Новое устройство (is_new_device)</span>
-              </label>
-
-              <button type="submit" class="btn-primary full-width" data-i18n="txSubmitBtn">Рассчитать риск-скор</button>
-            </form>
+      <main class="seller-main">
+        <!-- SELLER 1: ОБЗОР БЕЗОПАСНОСТИ -->
+        <section id="panel-seller-overview" class="tab-panel">
+          <div class="section-head head-row">
+            <div>
+              <h1 class="page-title" data-i18n="soTitle">Обзор безопасности</h1>
+              <p class="page-subtitle" data-i18n="soSubtitle">Мониторинг заказов, ML-скоринг и оперативный разбор подозрительных операций.</p>
+            </div>
+            <button type="button" class="btn-primary js-open-sim-modal" data-i18n="soTestOrderBtn">+ Тестовый заказ</button>
           </div>
 
-          <div class="card result-card">
-            <div class="result-top">
+          <div class="grid-4" id="so-kpi-grid"></div>
+
+          <div class="charts-grid">
+            <div class="card stack-md">
+              <div class="chart-head">
+                <h2 class="card-title" data-i18n="soBarTitle">Активность проверок</h2>
+                <div class="chart-legend" id="so-bar-legend"></div>
+              </div>
+              <div id="so-bar-chart" class="svg-chart-wrap"></div>
+            </div>
+
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="soDonutTitle">Решения по заказам</h2>
+              <div id="so-donut-chart" class="donut-wrap"></div>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <div class="chart-head">
+              <h2 class="card-title" data-i18n="soRecentTitle">Последние подозрительные заказы</h2>
+              <button type="button" id="btn-see-all-tx" class="btn-ghost" data-i18n="soSeeAllBtn">Смотреть все →</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="colOrder">Заказ</th>
+                    <th data-i18n="colCustomer">Клиент</th>
+                    <th data-i18n="colAmount">Сумма</th>
+                    <th data-i18n="colRisk">Риск</th>
+                    <th data-i18n="colSignals">Сигналы</th>
+                    <th data-i18n="colDecision">Решение</th>
+                  </tr>
+                </thead>
+                <tbody id="so-suspicious-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SELLER 2: ТРАНЗАКЦИИ -->
+        <section id="panel-seller-transactions" class="tab-panel">
+          <div class="section-head head-row">
+            <div>
+              <h1 class="page-title" data-i18n="stTitle">Транзакции</h1>
+              <p class="page-subtitle" data-i18n="stSubtitle">Все проверенные заказы магазина с фильтрацией по статусу, сумме и уровню риска.</p>
+            </div>
+            <button type="button" class="btn-primary js-open-sim-modal" data-i18n="soTestOrderBtn">+ Тестовый заказ</button>
+          </div>
+
+          <div class="card stack-md">
+            <div class="subtabs" id="st-status-tabs"></div>
+
+            <div class="filters-row">
+              <input
+                id="st-search"
+                type="text"
+                class="input search-flex"
+                placeholder="Поиск по #ID, email или городу..."
+              />
+              <select id="st-period" class="input filter-select">
+                <option value="all" data-i18n="stPeriodAll">Период: Все</option>
+                <option value="today" data-i18n="stPeriodToday">Сегодня</option>
+                <option value="7d" data-i18n="stPeriod7d">7 дней</option>
+              </select>
+              <select id="st-amount-filter" class="input filter-select">
+                <option value="all" data-i18n="stAmountAll">Сумма: Любая</option>
+                <option value="10000">&ge; 10 000 сом</option>
+                <option value="15000">&ge; 15 000 сом</option>
+              </select>
+              <select id="st-risk-filter" class="input filter-select">
+                <option value="all" data-i18n="stRiskAll">Риск: Любой</option>
+                <option value="70">&ge; 70%</option>
+                <option value="40">&ge; 40%</option>
+              </select>
+              <button type="button" id="st-reset-btn" class="btn-ghost" data-i18n="stResetBtn">Сбросить</button>
+            </div>
+
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="colOrder">Заказ</th>
+                    <th data-i18n="colCustomer">Клиент</th>
+                    <th data-i18n="colAmount">Сумма</th>
+                    <th data-i18n="colRisk">Риск</th>
+                    <th data-i18n="colSignals">Сигналы</th>
+                    <th data-i18n="colDecision">Решение</th>
+                  </tr>
+                </thead>
+                <tbody id="st-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-row">
+              <span id="st-page-info" class="card-subtitle mono">1 / 1</span>
+              <div class="pagination-btns">
+                <button type="button" id="st-prev-btn" class="btn-ghost">&larr;</button>
+                <button type="button" id="st-next-btn" class="btn-ghost">&rarr;</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SELLER 3: ПРОВЕРКА ВРУЧНУЮ -->
+        <section id="panel-seller-manual" class="tab-panel">
+          <div class="section-head head-row">
+            <div class="manual-title-row">
+              <button type="button" id="btn-back-to-tx" class="btn-outline" data-i18n="smBackBtn">← К списку заказов</button>
               <div>
-                <div class="field-label uppercase-label" data-i18n="txResultTitle">Вердикт гибридного движка</div>
-                <div id="tx-res-usd" class="mono host-readout">$84.50 USD</div>
+                <div class="manual-head-inline">
+                  <h1 class="page-title mono" id="sm-order-title">Заказ #10482</h1>
+                  <span id="sm-status-badge" class="badge badge-review">На проверке</span>
+                </div>
+                <p class="page-subtitle mono" id="sm-order-meta">—</p>
               </div>
-              <span id="tx-res-badge" class="badge badge-approve">APPROVE</span>
-            </div>
-
-            <div class="kpi-grid-4">
-              <div class="mini-kpi">
-                <span class="kpi-label" data-i18n="txKpiFinal">Итоговый риск</span>
-                <span id="tx-res-final" class="mini-kpi-val mono">0.0</span>
-              </div>
-              <div class="mini-kpi">
-                <span class="kpi-label">ML Score</span>
-                <span id="tx-res-ml" class="mini-kpi-val mono">0.0</span>
-              </div>
-              <div class="mini-kpi">
-                <span class="kpi-label">Rule Score</span>
-                <span id="tx-res-rule" class="mini-kpi-val mono">0.0</span>
-              </div>
-              <div class="mini-kpi">
-                <span class="kpi-label" data-i18n="txKpiLatency">Задержка</span>
-                <span id="tx-res-latency" class="mini-kpi-val mono">0.00 ms</span>
-              </div>
-            </div>
-
-            <div class="progress-track">
-              <div id="tx-res-bar" class="progress-fill" style="width: 0%"></div>
-            </div>
-
-            <div class="stack-sm">
-              <div class="section-mini-title" data-i18n="txFactorsTitle">Факторы решения (ML + Rules)</div>
-              <div id="tx-res-factors" class="factors-list"></div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- SELLER TAB 2: IP GUARD SIMULATOR -->
-      <section id="panel-seller-ipguard" class="tab-panel">
-        <div class="section-head">
-          <div>
-            <h1 class="page-title" data-i18n="ipgTitle">Демонстрация IP Guard (Защита аккаунта)</h1>
-            <p class="page-subtitle" data-i18n="ipgSubtitle">
-              Симуляция входа с доверенного и незнакомого IP-адреса с 6-значным подтверждением и управлением списком доверенных IP.
-            </p>
+          <div class="grid-2">
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="smInfoTitle">Информация о заказе</h2>
+              <dl class="detail-dl" id="sm-order-info"></dl>
+            </div>
+
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="smRiskTitle">Индикаторы риска</h2>
+              <div class="score-summary">
+                <div class="score-kpi">
+                  <span class="kpi-label" data-i18n="smRiskScoreLabel">Итоговый скор риска</span>
+                  <span id="sm-risk-score" class="kpi-value mono">84%</span>
+                </div>
+                <div class="progress-track">
+                  <div id="sm-risk-bar" class="progress-fill fill-block" style="width: 84%"></div>
+                </div>
+              </div>
+              <div id="sm-risk-indicators" class="stack-sm"></div>
+            </div>
           </div>
-        </div>
 
-        <div class="split-grid">
+          <div class="blush-why-card">
+            <h2 class="card-title" data-i18n="smWhyTitle">Почему заказ отмечен</h2>
+            <div id="sm-why-reasons" class="factors-list"></div>
+          </div>
+
+          <div class="card manual-actions-card">
+            <button type="button" id="sm-btn-approve" class="btn-safe-solid" data-i18n="smApproveBtn">✓ Разрешить</button>
+            <button type="button" id="sm-btn-block" class="btn-danger-solid" data-i18n="smBlockBtn">⊘ Отклонить</button>
+            <button type="button" id="sm-btn-review" class="btn-outline" data-i18n="smReviewBtn">Оставить на проверке</button>
+          </div>
+        </section>
+
+        <!-- SELLER 4: ПРАВИЛА ЗАЩИТЫ -->
+        <section id="panel-seller-rules" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title" data-i18n="srTitle">Правила защиты</h1>
+              <p class="page-subtitle" data-i18n="srSubtitle">Управление политикой автоматической блокировки, порогом риска и весами 7 правил.</p>
+            </div>
+          </div>
+
           <div class="card stack-md">
-            <h2 class="card-title" data-i18n="ipgSimTitle">Проверка IP при входе</h2>
-            <div class="grid-2">
+            <div class="rule-toggle-row">
+              <div>
+                <div class="card-title" data-i18n="srToggleAllTitle">Проверять все заказы</div>
+                <div class="card-subtitle" data-i18n="srToggleAllDesc">Каждый входящий платёж проходит ML + Rules оценку до списания.</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="sr-check-all" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="rule-toggle-row">
+              <div>
+                <div class="card-title" data-i18n="srToggleBlockTitle">Автоматически блокировать высокий риск</div>
+                <div class="card-subtitle" data-i18n="srToggleBlockDesc">Отклонять платежи при превышении порога блокировки.</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="sr-auto-block" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="rule-toggle-row">
+              <div>
+                <div class="card-title" data-i18n="srToggleReviewTitle">Отправлять средний риск на ручную проверку</div>
+                <div class="card-subtitle" data-i18n="srToggleReviewDesc">Заказы в серой зоне попадают в очередь «Проверка вручную».</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="sr-medium-review" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="threshold-select-row">
+              <label class="card-title" for="sr-block-threshold" data-i18n="srThresholdLabel">Порог риска для блокировки:</label>
+              <select id="sr-block-threshold" class="input mono threshold-select">
+                <option value="70">&ge; 70%</option>
+                <option value="80" selected>&ge; 80%</option>
+                <option value="90">&ge; 90%</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <h2 class="card-title" data-i18n="srWeightsTitle">Настройка весов 7 правил VeriFlow</h2>
+            <div id="sr-rules-weights" class="stack-sm"></div>
+          </div>
+        </section>
+
+        <!-- SELLER 5: АНАЛИТИКА -->
+        <section id="panel-seller-analytics" class="tab-panel">
+          <div class="section-head head-row">
+            <div>
+              <h1 class="page-title" data-i18n="saTitle">Аналитика и аудит сессии</h1>
+              <p class="page-subtitle" data-i18n="saSubtitle">Журнал действий в консоли, статистика модулей и зафиксированные IP.</p>
+            </div>
+            <button type="button" id="sa-export-btn" class="btn-outline" data-i18n="saExportBtn">Экспорт CSV</button>
+          </div>
+
+          <div class="card stack-md">
+            <h2 class="card-title" data-i18n="saLogTitle">Хронология событий</h2>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="actColTime">Время</th>
+                    <th data-i18n="actColModule">Модуль</th>
+                    <th data-i18n="actColAction">Действие</th>
+                    <th data-i18n="actColDetails">Детали</th>
+                  </tr>
+                </thead>
+                <tbody id="sa-log-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SELLER 6: ИНТЕГРАЦИИ -->
+        <section id="panel-seller-integrations" class="tab-panel">
+          <div class="section-head head-row">
+            <div>
+              <h1 class="page-title" data-i18n="siTitle">Интеграции и архитектура</h1>
+              <p class="page-subtitle" data-i18n="siSubtitle">Подключение платёжного провайдера, Webhook / API и 100% Rust стек VeriFlow.</p>
+            </div>
+            <a
+              class="btn-primary link-btn"
+              href="https://github.com/CilaNim/veriflow-rust"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="archRepoBtn"
+            >Открыть репозиторий GitHub</a>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-md">
+              <div class="chart-head">
+                <h2 class="card-title" data-i18n="siProviderTitle">Платёжный провайдер</h2>
+                <span id="si-provider-badge" class="badge badge-review">Ожидает подключения</span>
+              </div>
+              <p class="card-subtitle" data-i18n="siProviderDesc">
+                Передача токенов 3-D Secure и BIN-данных напрямую в Rust scoring endpoint.
+              </p>
+              <button type="button" id="si-toggle-provider" class="btn-primary" data-i18n="siConnectBtn">
+                Подключить провайдера
+              </button>
+            </div>
+
+            <div class="card stack-md">
+              <div class="chart-head">
+                <h2 class="card-title">Webhook / API</h2>
+                <span class="badge badge-approve" data-i18n="siWebhookBadge">Подключено</span>
+              </div>
               <div class="field-group">
-                <label class="field-label" for="ipg-ip-input" data-i18n="ipgIpLabel">IP-адрес входа</label>
-                <input id="ipg-ip-input" type="text" class="input mono" value="194.152.38.14" />
+                <label class="field-label" for="si-webhook-url">Endpoint URL</label>
+                <input id="si-webhook-url" type="text" class="input mono" value="https://api.myshop.kg/webhooks/antifraud" />
               </div>
-              <div class="field-group">
-                <label class="field-label" for="ipg-country-input" data-i18n="ipgCountryLabel">Страна</label>
-                <input id="ipg-country-input" type="text" class="input mono uppercase" value="KG" />
-              </div>
-            </div>
-
-            <div class="presets-row">
-              <button type="button" id="ipg-btn-trusted" class="preset-btn" data-i18n="ipgPresetTrusted">Доверенный IP (офис)</button>
-              <button type="button" id="ipg-btn-unknown" class="preset-btn" data-i18n="ipgPresetUnknown">Незнакомый IP (DE)</button>
-            </div>
-
-            <button type="button" id="ipg-check-btn" class="btn-primary full-width" data-i18n="ipgRunBtn">Симулировать вход</button>
-
-            <div id="ipg-status-box" class="empty-box"></div>
-
-            <div id="ipg-challenge-box" class="challenge-card is-hidden">
-              <div class="challenge-warn" data-i18n="ipgWarnTitle">Обнаружен вход с нового IP-адреса</div>
-              <p class="card-subtitle" id="ipg-challenge-desc"></p>
-              <div class="demo-hint-box mono" id="ipg-demo-code"></div>
-              <div class="challenge-input-row">
-                <input id="ipg-code-input" type="text" maxlength="6" class="input mono" placeholder="000000" />
-                <button type="button" id="ipg-verify-btn" class="btn-primary" data-i18n="ipgVerifyBtn">Подтвердить IP</button>
+              <div class="backend-connect">
+                <label class="toggle-inline">
+                  <input type="checkbox" id="backend-toggle" />
+                  <span data-i18n="scorerBackendToggle">Локальный Rust API (127.0.0.1:8000)</span>
+                </label>
+                <span id="backend-status" class="status-pill mono">Offline</span>
               </div>
             </div>
           </div>
 
-          <div class="card stack-md">
-            <h2 class="card-title" data-i18n="ipgTrustedTitle">Доверенные IP-адреса</h2>
-            <p class="card-subtitle" data-i18n="ipgTrustedDesc">Отозвать доступ можно для любого адреса, кроме последнего активного.</p>
-            <div id="ipg-trusted-list" class="stack-sm"></div>
-          </div>
-        </div>
-      </section>
+          <div class="grid-2">
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="archStackTitle">Технологический стек (100% Rust)</h2>
+              <div class="stack-table" id="arch-stack-list"></div>
+            </div>
 
-      <!-- SHARED TAB: ARCHITECTURE & TEAM -->
-      <section id="panel-arch" class="tab-panel">
-        <div class="section-head head-row">
-          <div>
-            <h1 class="page-title" data-i18n="archTitle">Архитектура VeriFlow и команда</h1>
-            <p class="page-subtitle" data-i18n="archSubtitle">Полный стек на Rust без C-зависимостей: Axum, Tokio, Rustls, Leptos WASM и Cloud Firestore REST.</p>
-          </div>
-          <a
-            class="btn-primary link-btn"
-            href="https://github.com/CilaNim/veriflow-rust"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-i18n="archRepoBtn"
-          >Открыть репозиторий GitHub</a>
-        </div>
-
-        <div class="grid-2">
-          <div class="card stack-md">
-            <h2 class="card-title" data-i18n="archStackTitle">Технологический стек (100% Rust)</h2>
-            <div class="stack-table" id="arch-stack-list"></div>
-          </div>
-
-          <div class="card stack-md">
-            <h2 class="card-title" data-i18n="archQuickstartTitle">Локальный запуск</h2>
-            <p class="card-subtitle" data-i18n="archQuickstartDesc">Клонируйте репозиторий и запустите backend API и WASM-фронтенд.</p>
-            <pre class="code-block mono">git clone https://github.com/CilaNim/veriflow-rust.git
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="archQuickstartTitle">Локальный запуск</h2>
+              <pre class="code-block mono">git clone https://github.com/CilaNim/veriflow-rust.git
 cd veriflow-rust
 cp backend/.env.example backend/.env
 cargo run --manifest-path backend/Cargo.toml
 trunk serve --manifest-path frontend/Cargo.toml</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- SELLER 7: НАСТРОЙКИ (IP GUARD) -->
+        <section id="panel-seller-settings" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title" data-i18n="ipgTitle">Настройки и IP Guard</h1>
+              <p class="page-subtitle" data-i18n="ipgSubtitle">Защита входа по доверенным IP-адресам и 6-значное подтверждение новых сетей.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="ipgSimTitle">Проверка IP при входе</h2>
+              <div class="grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="ipg-ip-input" data-i18n="ipgIpLabel">IP-адрес</label>
+                  <input id="ipg-ip-input" type="text" class="input mono" value="194.152.38.14" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ipg-country-input" data-i18n="ipgCountryLabel">Страна</label>
+                  <input id="ipg-country-input" type="text" class="input mono uppercase" value="KG" />
+                </div>
+              </div>
+              <div class="presets-row">
+                <button type="button" id="ipg-btn-trusted" class="preset-btn" data-i18n="ipgPresetTrusted">Доверенный IP</button>
+                <button type="button" id="ipg-btn-unknown" class="preset-btn" data-i18n="ipgPresetUnknown">Незнакомый IP (DE)</button>
+              </div>
+              <button type="button" id="ipg-check-btn" class="btn-primary full-width" data-i18n="ipgRunBtn">Симулировать вход</button>
+              <div id="ipg-status-box" class="empty-box"></div>
+
+              <div id="ipg-challenge-box" class="challenge-card is-hidden">
+                <div class="challenge-warn" data-i18n="ipgWarnTitle">Обнаружен вход с нового IP-адреса</div>
+                <p class="card-subtitle" id="ipg-challenge-desc"></p>
+                <div class="demo-hint-box mono" id="ipg-demo-code"></div>
+                <div class="challenge-input-row">
+                  <input id="ipg-code-input" type="text" maxlength="6" class="input mono" placeholder="000000" />
+                  <button type="button" id="ipg-verify-btn" class="btn-primary" data-i18n="ipgVerifyBtn">Подтвердить IP</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card stack-md">
+              <h2 class="card-title" data-i18n="ipgTrustedTitle">Доверенные IP-адреса</h2>
+              <p class="card-subtitle" data-i18n="ipgTrustedDesc">Можно отозвать любой адрес, кроме последнего активного.</p>
+              <div id="ipg-trusted-list" class="stack-sm"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="mobile-bottom-nav" id="seller-mobile-nav" aria-label="Seller mobile navigation"></nav>
+  </div>
+
+  <!-- MODAL: + ТЕСТОВЫЙ ЗАКАЗ (SIMULATOR) -->
+  <div id="sim-modal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="card-title" data-i18n="simModalTitle">Тестовый заказ (ML + 7 правил)</h2>
+        <button type="button" id="sim-modal-close" class="btn-ghost">&times;</button>
+      </div>
+
+      <div class="presets-row" id="tx-presets"></div>
+
+      <form id="tx-scorer-form" class="stack-sm">
+        <div class="grid-3">
+          <div class="field-group">
+            <label class="field-label" for="tx-amount" data-i18n="txAmount">Сумма (сом)</label>
+            <input id="tx-amount" type="number" step="1" min="1" class="input mono" value="12900" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-currency" data-i18n="txCurrency">Валюта</label>
+            <select id="tx-currency" class="input mono">
+              <option value="KGS">KGS</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="RUB">RUB</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-category" data-i18n="txCategory">Категория</label>
+            <select id="tx-category" class="input"></select>
           </div>
         </div>
 
-        <div class="card stack-md">
-          <h2 class="card-title" data-i18n="archTeamTitle">Команда проекта</h2>
-          <div class="team-grid" id="arch-team-grid"></div>
+        <div class="grid-3">
+          <div class="field-group">
+            <label class="field-label" for="tx-email">Email</label>
+            <input id="tx-email" type="email" class="input" value="akyl@mail.com" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-city" data-i18n="txCity">Город доставки</label>
+            <input id="tx-city" type="text" class="input" value="г. Бишкек" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-items" data-i18n="txItems">Товаров</label>
+            <input id="tx-items" type="number" min="1" class="input mono" value="3" />
+          </div>
         </div>
-      </section>
-    </main>
 
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <span class="mono">VeriFlow AntiFraud · Dual-Role Rust Platform</span>
-        <a href="https://github.com/CilaNim/veriflow-rust" target="_blank" rel="noopener noreferrer" class="footer-link mono">github.com/CilaNim/veriflow-rust</a>
+        <div class="grid-3">
+          <div class="field-group">
+            <label class="field-label" for="tx-card-country" data-i18n="txCardCountry">Страна карты</label>
+            <input id="tx-card-country" type="text" maxlength="4" class="input mono uppercase" value="KG" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-ip-country" data-i18n="txIpCountry">Страна IP</label>
+            <input id="tx-ip-country" type="text" maxlength="4" class="input mono uppercase" value="KZ" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-velocity" data-i18n="txVelocity">Попыток (10 мин)</label>
+            <input id="tx-velocity" type="number" min="0" max="20" class="input mono" value="3" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field-group">
+            <label class="field-label" for="tx-age" data-i18n="txAccountAge">Возраст (дн.)</label>
+            <input id="tx-age" type="number" min="0" class="input mono" value="5" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tx-hour" data-i18n="txHour">Час (0-23)</label>
+            <input id="tx-hour" type="number" min="0" max="23" class="input mono" value="3" />
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="tx-new-device" checked />
+            <span data-i18n="txNewDevice">Новое устройство</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn-primary full-width" data-i18n="txSubmitBtn">Рассчитать и добавить заказ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ЦЕНТР ПОДДЕРЖКИ (TEAM ROSTER) -->
+  <div id="support-modal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="card-title" data-i18n="supportModalTitle">Центр поддержки — Команда VeriFlow</h2>
+        <button type="button" id="support-modal-close" class="btn-ghost">&times;</button>
       </div>
-    </footer>
-
-    <!-- MOBILE BOTTOM NAVIGATION (<768px) -->
-    <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Mobile navigation"></nav>
+      <p class="card-subtitle" data-i18n="supportModalDesc">
+        Команда разработки двухконтурной антифрод-платформы на Rust:
+      </p>
+      <div class="team-grid" id="support-team-grid"></div>
+    </div>
   </div>
 
   <script src="./app.js"></script>
