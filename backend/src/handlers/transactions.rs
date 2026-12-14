@@ -75,7 +75,9 @@ pub async fn analyze_transaction(
         })
         .count() as u32;
 
-    let velocity_10m = real_velocity.max(req.simulated_velocity_10m.unwrap_or(0));
+    let velocity_10m = real_velocity
+        .max(req.simulated_velocity_10m.unwrap_or(0))
+        .max(req.failed_attempts);
 
     let currency = req.currency.trim().to_uppercase();
     let amount_usd = convert_to_usd(req.amount, &currency);
@@ -111,10 +113,34 @@ pub async fn analyze_transaction(
 
     let scored = score_transaction(&state.model, &features, &settings);
 
+    let uuid_v4 = Uuid::new_v4();
     let tx_id = format!(
         "TXN-{}",
-        &Uuid::new_v4().simple().to_string()[..10].to_uppercase()
+        &uuid_v4.simple().to_string()[..10].to_uppercase()
     );
+    let order_number = if req.order_number.trim().is_empty() {
+        let num = 10483 + (uuid_v4.as_u128() % 9000) as u32;
+        format!("#{num}")
+    } else {
+        let trimmed = req.order_number.trim();
+        if trimmed.starts_with('#') {
+            trimmed.to_string()
+        } else {
+            format!("#{trimmed}")
+        }
+    };
+    let items_count = req.items_count.max(1);
+    let delivery_city = if req.delivery_city.trim().is_empty() {
+        "г. Бишкек".to_string()
+    } else {
+        req.delivery_city.trim().to_string()
+    };
+    let payment_method = if req.payment_method.trim().is_empty() {
+        "Банковская карта".to_string()
+    } else {
+        req.payment_method.trim().to_string()
+    };
+
     let record = TransactionRecord {
         id: tx_id.clone(),
         owner_uid: auth.uid.clone(),
@@ -135,6 +161,11 @@ pub async fn analyze_transaction(
         merchant_name,
         transaction_hour,
         velocity_10m,
+        order_number,
+        items_count,
+        delivery_city,
+        payment_method,
+        failed_attempts: req.failed_attempts,
         ml_score: scored.ml_score,
         rule_score: scored.rule_score,
         risk_score: scored.risk_score,
@@ -202,6 +233,8 @@ pub async fn list_transactions(
             }
             if let Some(ref q) = search_filter {
                 let matches = tx.id.to_lowercase().contains(q)
+                    || tx.order_number.to_lowercase().contains(q)
+                    || tx.delivery_city.to_lowercase().contains(q)
                     || tx.user_email.to_lowercase().contains(q)
                     || tx.card_bin.to_lowercase().contains(q)
                     || tx.card_last4.to_lowercase().contains(q)
@@ -227,12 +260,17 @@ pub async fn override_decision(
     Path(id): Path<String>,
     Json(req): Json<OverrideDecisionRequest>,
 ) -> Result<Json<TransactionRecord>, AppError> {
-    let decision = req.decision.trim().to_uppercase();
-    if !matches!(decision.as_str(), "APPROVE" | "REVIEW" | "BLOCK") {
-        return Err(AppError::BadRequest(
-            "decision must be APPROVE, REVIEW, or BLOCK".into(),
-        ));
-    }
+    let raw_decision = req.decision.trim().to_uppercase();
+    let decision = match raw_decision.as_str() {
+        "APPROVE" => "APPROVE".to_string(),
+        "BLOCK" => "BLOCK".to_string(),
+        "REVIEW" | "HOLD" => "REVIEW".to_string(),
+        _ => {
+            return Err(AppError::BadRequest(
+                "decision must be APPROVE, REVIEW, HOLD, or BLOCK".into(),
+            ));
+        }
+    };
 
     let mut tx: TransactionRecord = state
         .firestore

@@ -268,6 +268,19 @@ fn scorer_verdicts_critical_override_and_bilingual_reasons() {
     assert!(override_res.rule_score >= 75.0);
     assert!(override_res.risk_score >= 75.0);
     assert_eq!(override_res.verdict, "BLOCK");
+
+    // Policy toggles: disabling auto_block_high_risk routes high-risk orders to REVIEW
+    let mut no_autoblock = UserSettings::default();
+    no_autoblock.auto_block_high_risk = false;
+    no_autoblock.send_medium_to_review = true;
+    let review_routed = score_transaction(&model, &high_risk_features(), &no_autoblock);
+    assert!(review_routed.risk_score >= f64::from(no_autoblock.block_threshold));
+    assert_eq!(review_routed.verdict, "REVIEW");
+
+    let mut all_pass = no_autoblock;
+    all_pass.send_medium_to_review = false;
+    let approved_routed = score_transaction(&model, &high_risk_features(), &all_pass);
+    assert_eq!(approved_routed.verdict, "APPROVE");
 }
 
 #[test]

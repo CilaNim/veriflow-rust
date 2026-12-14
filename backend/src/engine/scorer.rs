@@ -82,9 +82,19 @@ pub fn score_transaction(
     };
 
     let verdict = if risk_score >= block_threshold {
-        "BLOCK".to_string()
+        if settings.auto_block_high_risk {
+            "BLOCK".to_string()
+        } else if settings.send_medium_to_review {
+            "REVIEW".to_string()
+        } else {
+            "APPROVE".to_string()
+        }
     } else if risk_score >= review_threshold {
-        "REVIEW".to_string()
+        if settings.send_medium_to_review {
+            "REVIEW".to_string()
+        } else {
+            "APPROVE".to_string()
+        }
     } else {
         "APPROVE".to_string()
     };

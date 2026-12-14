@@ -4,6 +4,18 @@ fn default_role() -> String {
     "buyer".to_string()
 }
 
+fn default_items_count() -> u32 {
+    1
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_webhook_url() -> String {
+    "https://api.myshop.kg/webhooks/antifraud".to_string()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RegisterRequest {
     pub email: String,
@@ -203,6 +215,16 @@ pub struct AnalyzeTransactionRequest {
     pub transaction_hour: Option<u8>,
     #[serde(default)]
     pub simulated_velocity_10m: Option<u32>,
+    #[serde(default)]
+    pub order_number: String,
+    #[serde(default = "default_items_count")]
+    pub items_count: u32,
+    #[serde(default)]
+    pub delivery_city: String,
+    #[serde(default)]
+    pub payment_method: String,
+    #[serde(default)]
+    pub failed_attempts: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -226,6 +248,16 @@ pub struct TransactionRecord {
     pub merchant_name: String,
     pub transaction_hour: u8,
     pub velocity_10m: u32,
+    #[serde(default)]
+    pub order_number: String,
+    #[serde(default = "default_items_count")]
+    pub items_count: u32,
+    #[serde(default)]
+    pub delivery_city: String,
+    #[serde(default)]
+    pub payment_method: String,
+    #[serde(default)]
+    pub failed_attempts: u32,
     pub ml_score: f64,
     pub rule_score: f64,
     pub risk_score: f64,
@@ -246,15 +278,27 @@ pub struct OverrideDecisionRequest {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DailyActivityPoint {
+    pub label: String,
+    pub approved: usize,
+    pub review: usize,
+    pub blocked: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MetricsResponse {
     pub total_checked: usize,
     pub approved_count: usize,
     pub review_count: usize,
     pub blocked_count: usize,
+    #[serde(default)]
+    pub needs_review_count: usize,
     pub prevented_loss_usd: f64,
     pub avg_risk_score: f64,
     pub avg_latency_ms: f64,
     pub ml_roc_auc: f64,
+    #[serde(default)]
+    pub daily_activity: Vec<DailyActivityPoint>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -275,6 +319,18 @@ pub struct UserSettings {
     pub ml_weight: f64,
     pub rule_weight: f64,
     pub rules_config: Vec<RuleConfig>,
+    #[serde(default = "default_true")]
+    pub check_all_orders: bool,
+    #[serde(default = "default_true")]
+    pub auto_block_high_risk: bool,
+    #[serde(default = "default_true")]
+    pub send_medium_to_review: bool,
+    #[serde(default)]
+    pub payment_provider_connected: bool,
+    #[serde(default = "default_true")]
+    pub webhook_connected: bool,
+    #[serde(default = "default_webhook_url")]
+    pub webhook_url: String,
 }
 
 impl Default for UserSettings {
@@ -285,6 +341,12 @@ impl Default for UserSettings {
             ml_weight: 0.55,
             rule_weight: 0.45,
             rules_config: crate::engine::rules::default_rules(),
+            check_all_orders: true,
+            auto_block_high_risk: true,
+            send_medium_to_review: true,
+            payment_provider_connected: false,
+            webhook_connected: true,
+            webhook_url: default_webhook_url(),
         }
     }
 }
