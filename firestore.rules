@@ -1,0 +1,253 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (VeriFlow Anti-Fraud App)
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (must match request.auth.uid)
+    // Fields:
+    //   - uid: string (optional on write; if present must equal {uid}, immutable)
+    //   - email: string (optional, valid email or empty, <= 254 chars)
+    //   - full_name: string (optional, <= 120 chars)
+    //   - created_at: string (ISO 8601) or timestamp (optional, immutable if set)
+    //   - last_login_at: string (ISO 8601) or timestamp (optional)
+    //   - last_ip: string (optional, <= 64 chars)
+    //   - last_country: string (optional, <= 64 chars)
+    //   - known_ips: list (optional, <= 100 items)
+    //
+    // Collection: settings
+    // Document ID: {uid} (must match request.auth.uid)
+    // Fields:
+    //   - uid: string (optional; if present must equal {uid}, immutable)
+    //   - review_threshold: number (optional, >= 0)
+    //   - block_threshold: number (optional, >= 0)
+    //   - ml_weight: number (optional, >= 0)
+    //   - rule_weight: number (optional, >= 0)
+    //   - rules_config: map or list (optional, <= 50 entries)
+    //
+    // Collection: transactions
+    // Document ID: {docId}
+    // Fields:
+    //   - owner_uid: string (required, 1..128 chars, equals request.auth.uid, immutable)
+    //   - id: string (optional, 1..128 chars)
+    //   - created_at: string (ISO 8601) or timestamp (optional, immutable if set)
+    //   - amount: number (optional, >= 0)
+    //   - currency: string (optional, 1..10 chars)
+    //   - amount_usd: number (optional, >= 0)
+    //   - risk_score: number (optional, >= 0)
+    //   - verdict: string (optional, 1..50 chars)
+    //   - final_status: string (optional, 1..50 chars)
+    //   - is_overridden: bool (optional)
+    //   - override_note: string or null (optional, <= 2000 chars)
+    //   - reasons: list (optional, <= 50 items)
+    //   - Additional domain metadata permitted (<= 40 total keys)
+    //
+    // Collection: activity_logs
+    // Document ID: {logId}
+    // Fields:
+    //   - uid: string (required, 1..128 chars, equals request.auth.uid)
+    //   - id: string (optional, 1..128 chars)
+    //   - session_id: string (optional, <= 128 chars)
+    //   - created_at: string (ISO 8601) or timestamp (optional)
+    //   - ip_address: string (optional, <= 64 chars)
+    //   - action_type: string (optional, 1..100 chars)
+    //   - app_module: string (optional, 1..100 chars)
+    //   - title_ru: string (optional, <= 500 chars)
+    //   - title_en: string (optional, <= 500 chars)
+    //   - meta: map or null (optional, <= 30 keys)
+    //   - Updates are unconditionally denied (immutable audit log).
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource != null &&
+             'uid' in resource.data &&
+             request.auth.uid == resource.data.uid;
+    }
+
+    function isDocOwnerBy(field) {
+      return isAuthenticated() &&
+             resource != null &&
+             field in resource.data &&
+             request.auth.uid == resource.data[field];
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in resource.data) ||
+             ('uid' in request.resource.data &&
+              request.resource.data.uid == resource.data.uid);
+    }
+
+    function ownerUidUnchanged() {
+      return 'owner_uid' in request.resource.data &&
+             request.resource.data.owner_uid == request.auth.uid;
+    }
+
+    function ownerUidNotModified() {
+      return 'owner_uid' in resource.data &&
+             'owner_uid' in request.resource.data &&
+             request.resource.data.owner_uid == resource.data.owner_uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateOrTimestamp(val) {
+      return (val is string && val.size() > 0 && val.size() <= 64) ||
+             val is timestamp;
+    }
+
+    function immutableIfPresent(field) {
+      return !(field in resource.data) ||
+             (field in request.resource.data &&
+              request.resource.data[field] == resource.data[field]);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in both create and update)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return data is map &&
+             data.keys().size() <= 30 &&
+             (!('uid' in data) || (data.uid is string && data.uid == uid && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+             (!('email' in data) || data.email == '' || isValidEmail(data.email)) &&
+             (!('full_name' in data) || (data.full_name is string && data.full_name.size() <= 120)) &&
+             (!('created_at' in data) || isValidDateOrTimestamp(data.created_at)) &&
+             (!('last_login_at' in data) || isValidDateOrTimestamp(data.last_login_at)) &&
+             (!('last_ip' in data) || (data.last_ip is string && data.last_ip.size() <= 64)) &&
+             (!('last_country' in data) || (data.last_country is string && data.last_country.size() <= 64)) &&
+             (!('known_ips' in data) || (data.known_ips is list && data.known_ips.size() <= 100));
+    }
+
+    function isValidSettings(data, uid) {
+      return data is map &&
+             data.keys().size() <= 30 &&
+             (!('uid' in data) || (data.uid is string && data.uid == uid && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+             (!('review_threshold' in data) || (data.review_threshold is number && data.review_threshold >= 0)) &&
+             (!('block_threshold' in data) || (data.block_threshold is number && data.block_threshold >= 0)) &&
+             (!('ml_weight' in data) || (data.ml_weight is number && data.ml_weight >= 0)) &&
+             (!('rule_weight' in data) || (data.rule_weight is number && data.rule_weight >= 0)) &&
+             (!('rules_config' in data) ||
+              (data.rules_config is map && data.rules_config.keys().size() <= 50) ||
+              (data.rules_config is list && data.rules_config.size() <= 50));
+    }
+
+    function isValidTransaction(data) {
+      return data is map &&
+             data.keys().size() <= 40 &&
+             'owner_uid' in data &&
+             data.owner_uid is string &&
+             data.owner_uid.size() > 0 &&
+             data.owner_uid.size() <= 128 &&
+             (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128)) &&
+             (!('created_at' in data) || isValidDateOrTimestamp(data.created_at)) &&
+             (!('amount' in data) || (data.amount is number && data.amount >= 0)) &&
+             (!('currency' in data) || (data.currency is string && data.currency.size() > 0 && data.currency.size() <= 10)) &&
+             (!('amount_usd' in data) || (data.amount_usd is number && data.amount_usd >= 0)) &&
+             (!('risk_score' in data) || (data.risk_score is number && data.risk_score >= 0)) &&
+             (!('verdict' in data) || (data.verdict is string && data.verdict.size() > 0 && data.verdict.size() <= 50)) &&
+             (!('final_status' in data) || (data.final_status is string && data.final_status.size() > 0 && data.final_status.size() <= 50)) &&
+             (!('is_overridden' in data) || data.is_overridden is bool) &&
+             (!('override_note' in data) || data.override_note == null || (data.override_note is string && data.override_note.size() <= 2000)) &&
+             (!('reasons' in data) || (data.reasons is list && data.reasons.size() <= 50));
+    }
+
+    function isValidActivityLog(data) {
+      return data is map &&
+             data.keys().size() <= 30 &&
+             'uid' in data &&
+             data.uid is string &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 128 &&
+             (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128)) &&
+             (!('session_id' in data) || (data.session_id is string && data.session_id.size() <= 128)) &&
+             (!('created_at' in data) || isValidDateOrTimestamp(data.created_at)) &&
+             (!('ip_address' in data) || (data.ip_address is string && data.ip_address.size() <= 64)) &&
+             (!('action_type' in data) || (data.action_type is string && data.action_type.size() > 0 && data.action_type.size() <= 100)) &&
+             (!('app_module' in data) || (data.app_module is string && data.app_module.size() > 0 && data.app_module.size() <= 100)) &&
+             (!('title_ru' in data) || (data.title_ru is string && data.title_ru.size() <= 500)) &&
+             (!('title_en' in data) || (data.title_en is string && data.title_en.size() <= 500)) &&
+             (!('meta' in data) || data.meta == null || (data.meta is map && data.meta.keys().size() <= 30));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                       uidUnchanged() &&
+                       isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       immutableIfPresent('created_at') &&
+                       isValidUser(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    match /settings/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                       uidUnchanged() &&
+                       isValidSettings(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidSettings(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    match /transactions/{docId} {
+      allow read: if isDocOwnerBy('owner_uid');
+      allow create: if isAuthenticated() &&
+                       ownerUidUnchanged() &&
+                       isValidTransaction(request.resource.data);
+      allow update: if isDocOwnerBy('owner_uid') &&
+                       ownerUidNotModified() &&
+                       immutableIfPresent('created_at') &&
+                       isValidTransaction(request.resource.data);
+      allow delete: if isDocOwnerBy('owner_uid');
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       'uid' in request.resource.data &&
+                       request.resource.data.uid == request.auth.uid &&
+                       isValidActivityLog(request.resource.data);
+      allow update: if false;
+      allow delete: if isDocOwner();
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
