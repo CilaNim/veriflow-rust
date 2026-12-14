@@ -8,6 +8,7 @@ pub struct Config {
     pub firebase_web_api_key: String,
     pub cors_origins: Vec<String>,
     pub model_weights_path: String,
+    pub buyer_model_weights_path: String,
 }
 
 impl Config {
@@ -39,6 +40,8 @@ impl Config {
 
         let model_weights_path = env::var("MODEL_WEIGHTS_PATH")
             .unwrap_or_else(|_| "model_weights.json".to_string());
+        let buyer_model_weights_path = env::var("BUYER_MODEL_WEIGHTS_PATH")
+            .unwrap_or_else(|_| "buyer_model_weights.json".to_string());
 
         Ok(Self {
             server_host,
@@ -47,6 +50,7 @@ impl Config {
             firebase_web_api_key,
             cors_origins,
             model_weights_path,
+            buyer_model_weights_path,
         })
     }
 }

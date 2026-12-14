@@ -1,16 +1,24 @@
 use serde::{Deserialize, Serialize};
 
+fn default_role() -> String {
+    "buyer".to_string()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RegisterRequest {
     pub email: String,
     pub password: String,
     pub full_name: String,
+    #[serde(default = "default_role")]
+    pub preferred_role: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
+    #[serde(default)]
+    pub preferred_role: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -19,6 +27,18 @@ pub struct UserProfile {
     pub email: String,
     pub full_name: String,
     pub role: String,
+    #[serde(default = "default_role")]
+    pub preferred_role: String,
+    #[serde(default)]
+    pub registered_ip: String,
+    #[serde(default)]
+    pub last_ip: String,
+    #[serde(default)]
+    pub last_country: String,
+    #[serde(default)]
+    pub trusted_ips: Vec<String>,
+    #[serde(default)]
+    pub last_login_at: String,
     pub created_at: String,
 }
 
@@ -28,6 +48,52 @@ pub struct AuthResponse {
     pub refresh_token: String,
     pub expires_in: String,
     pub user: UserProfile,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LoginResponse {
+    pub status: String,
+    pub id_token: Option<String>,
+    pub refresh_token: Option<String>,
+    pub expires_in: Option<String>,
+    pub user: Option<UserProfile>,
+    pub challenge_id: Option<String>,
+    pub masked_email: Option<String>,
+    pub detected_ip: Option<String>,
+    pub detected_country: Option<String>,
+    pub demo_hint_code: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VerifyIpRequest {
+    pub challenge_id: String,
+    pub code: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrustedIpsResponse {
+    pub trusted_ips: Vec<String>,
+    pub current_ip: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct UpdateRoleRequest {
+    pub preferred_role: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct IpChallengeRecord {
+    pub challenge_id: String,
+    pub uid: String,
+    pub email: String,
+    pub new_ip: String,
+    pub new_country: String,
+    pub verification_code: String,
+    pub status: String,
+    pub created_at: String,
+    pub expires_at: String,
+    #[serde(default)]
+    pub verified_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -46,6 +112,75 @@ pub struct ReasonItem {
     pub title_en: String,
     pub description_ru: String,
     pub description_en: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AnalyzeBuyerCheckRequest {
+    pub target_input: String,
+    pub platform: String,
+    pub seller_price: f64,
+    pub market_price: f64,
+    pub currency: String,
+    pub account_age_days: i32,
+    pub review_count: u32,
+    pub rating: f64,
+    pub requires_full_prepayment: bool,
+    pub refuses_pickup: bool,
+    pub uses_personal_card_transfer: bool,
+    pub stock_photos_suspected: bool,
+    #[serde(default)]
+    pub contact_email: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuyerCheckRecord {
+    pub id: String,
+    pub owner_uid: String,
+    pub target_input: String,
+    pub normalized_seller: String,
+    pub platform: String,
+    pub seller_price: f64,
+    pub market_price: f64,
+    pub currency: String,
+    pub discount_percent: f64,
+    pub account_age_days: i32,
+    pub review_count: u32,
+    pub rating: f64,
+    pub requires_full_prepayment: bool,
+    pub refuses_pickup: bool,
+    pub uses_personal_card_transfer: bool,
+    pub stock_photos_suspected: bool,
+    #[serde(default)]
+    pub contact_email: String,
+    pub community_complaints: u32,
+    pub ml_score: f64,
+    pub rule_score: f64,
+    pub risk_score: f64,
+    pub trust_score: u8,
+    pub verdict: String,
+    pub reasons: Vec<ReasonItem>,
+    pub recommendations_ru: Vec<String>,
+    pub recommendations_en: Vec<String>,
+    pub user_feedback: Option<String>,
+    pub latency_ms: f64,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuyerFeedbackRequest {
+    pub feedback: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuyerStatsResponse {
+    pub total_checks: usize,
+    pub safe_count: usize,
+    pub caution_count: usize,
+    pub scam_count: usize,
+    pub reported_scams_count: usize,
+    pub avg_trust_score: f64,
+    pub avg_latency_ms: f64,
+    pub ml_roc_auc: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

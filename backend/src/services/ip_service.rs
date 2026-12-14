@@ -214,3 +214,30 @@ pub fn lookup_country_code(ip: &IpAddr) -> String {
     }
     .to_string()
 }
+
+pub fn mask_email(email: &str) -> String {
+    let trimmed = email.trim();
+    let Some((local, domain)) = trimmed.split_once('@') else {
+        return "***".to_string();
+    };
+    let mut chars = local.chars();
+    let prefix: String = chars.by_ref().take(2).collect();
+    if prefix.is_empty() {
+        format!("***@{domain}")
+    } else {
+        format!("{prefix}***@{domain}")
+    }
+}
+
+pub fn generate_6digit_code() -> String {
+    let n = (uuid::Uuid::new_v4().as_u128() % 1_000_000) as u32;
+    format!("{n:06}")
+}
+
+pub fn is_ip_trusted(trusted: &[String], ip: &str) -> bool {
+    let norm = ip.trim();
+    if norm.is_empty() {
+        return false;
+    }
+    trusted.iter().any(|item| item.trim() == norm)
+}

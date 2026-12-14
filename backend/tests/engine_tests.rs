@@ -1,11 +1,15 @@
 use std::path::Path;
 use std::time::Instant;
 
+use veriflow_backend::engine::buyer_rules::evaluate_buyer_rules;
 use veriflow_backend::engine::rules::{default_rules, evaluate_rules};
-use veriflow_backend::engine::scorer::{convert_to_usd, score_transaction};
-use veriflow_backend::ml::features::TransactionFeatures;
-use veriflow_backend::ml::model::FraudModel;
-use veriflow_backend::models::UserSettings;
+use veriflow_backend::engine::scorer::{convert_to_usd, score_buyer_check, score_transaction};
+use veriflow_backend::ml::features::{
+    compute_discount_percent, has_suspicious_target_pattern, normalize_seller_target,
+    BuyerFeatures, TransactionFeatures,
+};
+use veriflow_backend::ml::model::{BuyerFraudModel, FraudModel};
+use veriflow_backend::models::{AnalyzeBuyerCheckRequest, UserSettings};
 
 fn clean_features() -> TransactionFeatures {
     TransactionFeatures {
@@ -30,6 +34,59 @@ fn high_risk_features() -> TransactionFeatures {
         merchant_category: "crypto_exchange".to_string(),
         velocity_10m: 5,
         user_email: "burner99@tempmail.com".to_string(),
+    }
+}
+
+fn safe_buyer_request() -> AnalyzeBuyerCheckRequest {
+    AnalyzeBuyerCheckRequest {
+        target_input: "https://www.wildberries.ru/seller/official-tech".to_string(),
+        platform: "wildberries".to_string(),
+        seller_price: 920.0,
+        market_price: 990.0,
+        currency: "USD".to_string(),
+        account_age_days: 720,
+        review_count: 240,
+        rating: 4.8,
+        requires_full_prepayment: false,
+        refuses_pickup: false,
+        uses_personal_card_transfer: false,
+        stock_photos_suspected: false,
+        contact_email: "support@official-tech.com".to_string(),
+    }
+}
+
+fn scam_buyer_request() -> AnalyzeBuyerCheckRequest {
+    AnalyzeBuyerCheckRequest {
+        target_input: "https://w1ldberries-sale.xyz/iphone-deal?ref=ig".to_string(),
+        platform: "instagram".to_string(),
+        seller_price: 290.0,
+        market_price: 1100.0,
+        currency: "USD".to_string(),
+        account_age_days: 3,
+        review_count: 1,
+        rating: 2.1,
+        requires_full_prepayment: true,
+        refuses_pickup: true,
+        uses_personal_card_transfer: true,
+        stock_photos_suspected: true,
+        contact_email: "sales@tempmail.com".to_string(),
+    }
+}
+
+fn buyer_features_from_req(req: &AnalyzeBuyerCheckRequest, complaints: u32) -> BuyerFeatures {
+    let discount = compute_discount_percent(req.seller_price, req.market_price);
+    let suspicious = has_suspicious_target_pattern(&req.target_input)
+        || req.stock_photos_suspected
+        || TransactionFeatures::is_disposable_email(&req.contact_email);
+    BuyerFeatures {
+        discount_percent: discount,
+        account_age_days: req.account_age_days,
+        review_count: req.review_count,
+        rating: req.rating,
+        requires_full_prepayment: req.requires_full_prepayment,
+        refuses_pickup: req.refuses_pickup,
+        community_complaints: complaints,
+        suspicious_signals: suspicious,
     }
 }
 
@@ -76,7 +133,6 @@ fn load_or_train_handles_persistence_and_readonly_fallback() {
     assert!((first.roc_auc() - second.roc_auc()).abs() < 1e-12);
     let _ = std::fs::remove_file(&temp_path);
 
-    // Non-existent nested parent on invalid device/path should safely fall back without panicking
     let unwritable = Path::new("/nonexistent_root_dir_veriflow/sub/model.json");
     let fallback = FraudModel::load_or_train(unwritable);
     assert!(fallback.roc_auc() >= 0.85);
@@ -168,7 +224,6 @@ fn all_seven_rules_and_velocity_bonus() {
     assert_eq!(s7, 15.0);
     assert_eq!(r7[0].code, "NIGHT_HIGH_TICKET");
 
-    // Disabled rule should not contribute
     let mut custom = UserSettings::default();
     for rule in &mut custom.rules_config {
         if rule.code == "DISPOSABLE_EMAIL" {
@@ -184,13 +239,11 @@ fn scorer_verdicts_critical_override_and_bilingual_reasons() {
     let model = FraudModel::train_from_seed(42, 3000);
     let settings = UserSettings::default();
 
-    // Clean transaction -> APPROVE
     let clean = score_transaction(&model, &clean_features(), &settings);
     assert_eq!(clean.verdict, "APPROVE");
     assert!(clean.risk_score < f64::from(settings.review_threshold));
     assert!(clean.latency_ms >= 0.0);
 
-    // High-risk transaction -> BLOCK with non-empty sorted RU/EN reasons
     let fraud = score_transaction(&model, &high_risk_features(), &settings);
     assert_eq!(fraud.verdict, "BLOCK");
     assert!(fraud.risk_score >= f64::from(settings.block_threshold));
@@ -207,7 +260,6 @@ fn scorer_verdicts_critical_override_and_bilingual_reasons() {
         assert!(pair[0].impact >= pair[1].impact);
     }
 
-    // Critical override floor: even if ml_weight/rule_weight are low, rule_score >= 75 forces >= block_threshold
     let mut low_weight_settings = UserSettings::default();
     low_weight_settings.ml_weight = 0.05;
     low_weight_settings.rule_weight = 0.05;
@@ -226,4 +278,77 @@ fn currency_conversion_rates() {
     assert!((convert_to_usd(1000.0, "KZT") - 2.1).abs() < 1e-6);
     assert!((convert_to_usd(1000.0, "RUB") - 11.0).abs() < 1e-6);
     assert!((convert_to_usd(1000.0, "KGS") - 11.5).abs() < 1e-6);
+}
+
+#[test]
+fn buyer_model_training_roc_auc_and_target_helpers() {
+    let model_a = BuyerFraudModel::train_from_seed(101, 3000);
+    let model_b = BuyerFraudModel::train_from_seed(101, 3000);
+    assert!((model_a.roc_auc() - model_b.roc_auc()).abs() < 1e-12);
+    assert!(
+        model_a.roc_auc() >= 0.85,
+        "Expected Buyer ROC-AUC >= 0.85, got {}",
+        model_a.roc_auc()
+    );
+
+    assert_eq!(
+        normalize_seller_target("https://www.WildBerries.ru/seller/123?utm=test/"),
+        "wildberries.ru/seller/123"
+    );
+    assert_eq!(
+        normalize_seller_target("  @Apple_Drop_Shop/ "),
+        "apple_drop_shop"
+    );
+
+    assert!(has_suspicious_target_pattern("https://xn--80ak6aa92e.com"));
+    assert!(has_suspicious_target_pattern("http://185.220.101.4/shop"));
+    assert!(has_suspicious_target_pattern("https://cheap-tech.xyz"));
+    assert!(has_suspicious_target_pattern("https://w1ldberries-promo.ru"));
+    assert!(has_suspicious_target_pattern("https://kaspi-pay-verify.com"));
+    assert!(!has_suspicious_target_pattern("https://www.ozon.ru/seller/official"));
+
+    assert!((compute_discount_percent(300.0, 1000.0) - 70.0).abs() < 1e-6);
+    assert_eq!(compute_discount_percent(1200.0, 1000.0), 0.0);
+}
+
+#[test]
+fn buyer_rules_verdicts_and_community_complaints_escalation() {
+    let buyer_model = BuyerFraudModel::train_from_seed(101, 3000);
+
+    // Safe seller
+    let safe_req = safe_buyer_request();
+    let safe_feat = buyer_features_from_req(&safe_req, 0);
+    let safe_res = score_buyer_check(&buyer_model, &safe_feat, &safe_req);
+    assert_eq!(safe_res.verdict, "SAFE");
+    assert!(safe_res.trust_score >= 70);
+    assert!(!safe_res.recommendations_ru.is_empty());
+    assert!(!safe_res.recommendations_en.is_empty());
+
+    // Scammer seller
+    let scam_req = scam_buyer_request();
+    let scam_feat = buyer_features_from_req(&scam_req, 3);
+    let (rule_score, rule_reasons) = evaluate_buyer_rules(&scam_feat, &scam_req);
+    assert_eq!(rule_score, 100.0);
+    assert_eq!(rule_reasons.len(), 7);
+
+    let scam_res = score_buyer_check(&buyer_model, &scam_feat, &scam_req);
+    assert_eq!(scam_res.verdict, "SCAM");
+    assert!(scam_res.trust_score < 40);
+    assert!(scam_res.reasons.iter().any(|r| r.source == "ML"));
+    assert!(scam_res.reasons.iter().any(|r| r.source == "RULE"));
+    for reason in &scam_res.reasons {
+        assert!(!reason.title_ru.trim().is_empty());
+        assert!(!reason.title_en.trim().is_empty());
+        assert!(!reason.description_ru.trim().is_empty());
+        assert!(!reason.description_en.trim().is_empty());
+    }
+
+    // Community complaints escalation: even an otherwise average profile with >= 2 complaints escalates to SCAM
+    let mut escalated_req = safe_buyer_request();
+    escalated_req.account_age_days = 120;
+    let escalated_feat = buyer_features_from_req(&escalated_req, 2);
+    let escalated_res = score_buyer_check(&buyer_model, &escalated_feat, &escalated_req);
+    assert!(escalated_res.risk_score >= 72.0);
+    assert!(escalated_res.trust_score < 40);
+    assert_eq!(escalated_res.verdict, "SCAM");
 }

@@ -5,10 +5,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::ReasonItem;
 
-use super::dataset::{generate_dataset, LabeledSample};
-use super::features::{TransactionFeatures, FEATURE_COUNT};
+use super::dataset::{generate_buyer_dataset, generate_dataset, LabeledSample};
+use super::features::{BuyerFeatures, TransactionFeatures, FEATURE_COUNT};
 
 const DEFAULT_SEED: u64 = 42;
+const DEFAULT_BUYER_SEED: u64 = 101;
 const DEFAULT_SAMPLE_COUNT: usize = 3000;
 const STUMP_COUNT: usize = 24;
 const GBDT_LEARNING_RATE: f64 = 0.25;
@@ -42,7 +43,7 @@ impl DecisionStump {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct FraudModel {
+struct EnsembleCore {
     seed: u64,
     sample_count: usize,
     roc_auc: f64,
@@ -55,19 +56,24 @@ pub struct FraudModel {
     lr_bias: f64,
 }
 
-impl FraudModel {
-    pub fn train_from_seed(seed: u64, sample_count: usize) -> Self {
-        let safe_count = sample_count.max(50);
-        let samples = generate_dataset(seed, safe_count);
+impl EnsembleCore {
+    fn train(
+        seed: u64,
+        sample_count: usize,
+        samples: &[LabeledSample],
+        continuous_features: &[usize],
+        binary_features: &[usize],
+    ) -> Self {
         let split_idx = ((samples.len() * 4) / 5).max(10).min(samples.len() - 1);
         let (train, test) = samples.split_at(split_idx);
 
-        let (gbdt_base, stumps) = train_gbdt_stumps(train, STUMP_COUNT);
+        let (gbdt_base, stumps) =
+            train_gbdt_stumps(train, STUMP_COUNT, continuous_features, binary_features);
         let (lr_means, lr_stds, lr_weights, lr_bias) = train_logistic_regression(train);
 
-        let mut model = Self {
+        let mut core = Self {
             seed,
-            sample_count: safe_count,
+            sample_count,
             roc_auc: 0.5,
             gbdt_base,
             gbdt_blend_weight: GBDT_BLEND_WEIGHT,
@@ -80,50 +86,19 @@ impl FraudModel {
 
         let mut test_pairs = Vec::with_capacity(test.len());
         for sample in test {
-            let prob = model.predict_probability(&sample.features);
+            let prob = core.predict_probability(&sample.features);
             test_pairs.push((prob, sample.label));
         }
-        model.roc_auc = compute_roc_auc(&test_pairs);
-        model
+        core.roc_auc = compute_roc_auc(&test_pairs);
+        core
     }
 
-    pub fn load_or_train(weights_path: &Path) -> Self {
-        if let Ok(raw) = std::fs::read_to_string(weights_path) {
-            if let Ok(model) = serde_json::from_str::<Self>(&raw) {
-                if !model.stumps.is_empty()
-                    && model.lr_weights.len() == FEATURE_COUNT
-                    && model.lr_means.len() == FEATURE_COUNT
-                    && model.lr_stds.len() == FEATURE_COUNT
-                    && model.lr_stds.iter().all(|&s| s > 0.0)
-                {
-                    return model;
-                }
-            }
-        }
-
-        let model = Self::train_from_seed(DEFAULT_SEED, DEFAULT_SAMPLE_COUNT);
-        if let Some(parent) = weights_path.parent() {
-            if !parent.as_os_str().is_empty() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-        }
-        if let Ok(json) = serde_json::to_string(&model) {
-            let _ = std::fs::write(weights_path, json);
-        }
-        model
-    }
-
-    pub fn roc_auc(&self) -> f64 {
-        self.roc_auc
-    }
-
-    pub fn predict(&self, features: &TransactionFeatures) -> MlPrediction {
-        let vec = features.to_vec();
-        let prob = self.predict_probability(&vec);
-        let ml_score = (prob * 100.0).clamp(0.0, 100.0);
-        let reasons = self.explain_top_reasons(features, &vec, ml_score);
-
-        MlPrediction { ml_score, reasons }
+    fn is_valid(&self) -> bool {
+        !self.stumps.is_empty()
+            && self.lr_weights.len() == FEATURE_COUNT
+            && self.lr_means.len() == FEATURE_COUNT
+            && self.lr_stds.len() == FEATURE_COUNT
+            && self.lr_stds.iter().all(|&s| s > 0.0)
     }
 
     fn predict_probability(&self, vec: &[f64; FEATURE_COUNT]) -> f64 {
@@ -143,29 +118,62 @@ impl FraudModel {
         (self.gbdt_blend_weight * p_gbdt + (1.0 - self.gbdt_blend_weight) * p_lr).clamp(0.0, 1.0)
     }
 
-    fn explain_top_reasons(
-        &self,
-        raw: &TransactionFeatures,
-        vec: &[f64; FEATURE_COUNT],
-        ml_score: f64,
-    ) -> Vec<ReasonItem> {
+    fn feature_contributions(&self, vec: &[f64; FEATURE_COUNT]) -> [f64; FEATURE_COUNT] {
         let mut contribs = [0.0_f64; FEATURE_COUNT];
-
         for stump in &self.stumps {
             let delta = stump.eval(vec) - stump.mean_offset;
             contribs[stump.feature_idx] += self.gbdt_blend_weight * delta;
         }
-
         for j in 0..FEATURE_COUNT {
             let z = (vec[j] - self.lr_means[j]) / self.lr_stds[j];
             contribs[j] += (1.0 - self.gbdt_blend_weight) * (self.lr_weights[j] * z);
         }
+        contribs
+    }
+}
 
-        // Keep only positive risk drivers that reflect actual risky feature states
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FraudModel {
+    #[serde(flatten)]
+    core: EnsembleCore,
+}
+
+impl FraudModel {
+    pub fn train_from_seed(seed: u64, sample_count: usize) -> Self {
+        let safe_count = sample_count.max(50);
+        let samples = generate_dataset(seed, safe_count);
+        let core = EnsembleCore::train(seed, safe_count, &samples, &[0, 3, 6], &[1, 2, 4, 5, 7]);
+        Self { core }
+    }
+
+    pub fn load_or_train(weights_path: &Path) -> Self {
+        if let Ok(raw) = std::fs::read_to_string(weights_path) {
+            if let Ok(model) = serde_json::from_str::<Self>(&raw) {
+                if model.core.is_valid() {
+                    return model;
+                }
+            }
+        }
+
+        let model = Self::train_from_seed(DEFAULT_SEED, DEFAULT_SAMPLE_COUNT);
+        persist_json_safely(weights_path, &model);
+        model
+    }
+
+    pub fn roc_auc(&self) -> f64 {
+        self.core.roc_auc
+    }
+
+    pub fn predict(&self, features: &TransactionFeatures) -> MlPrediction {
+        let vec = features.to_vec();
+        let prob = self.core.predict_probability(&vec);
+        let ml_score = (prob * 100.0).clamp(0.0, 100.0);
+        let contribs = self.core.feature_contributions(&vec);
+
         let mut ranked: Vec<(usize, f64)> = contribs
             .iter()
             .enumerate()
-            .filter(|&(idx, &val)| val > 0.02 && feature_is_risk_active(idx, raw, vec))
+            .filter(|&(idx, &val)| val > 0.02 && seller_feature_is_risk_active(idx, features, &vec))
             .map(|(idx, &val)| (idx, val))
             .collect();
 
@@ -175,7 +183,7 @@ impl FraudModel {
         let total_positive: f64 = ranked.iter().map(|(_, v)| *v).sum();
         let scale_budget = (ml_score * 0.55).clamp(4.0, 55.0);
 
-        ranked
+        let reasons = ranked
             .into_iter()
             .map(|(idx, raw_contrib)| {
                 let impact = if total_positive > 1e-9 {
@@ -183,13 +191,93 @@ impl FraudModel {
                 } else {
                     0.0
                 };
-                build_ml_reason(idx, raw, impact.max(0.5))
+                build_seller_ml_reason(idx, features, impact.max(0.5))
             })
-            .collect()
+            .collect();
+
+        MlPrediction { ml_score, reasons }
     }
 }
 
-fn feature_is_risk_active(
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuyerFraudModel {
+    #[serde(flatten)]
+    core: EnsembleCore,
+}
+
+impl BuyerFraudModel {
+    pub fn train_from_seed(seed: u64, sample_count: usize) -> Self {
+        let safe_count = sample_count.max(50);
+        let samples = generate_buyer_dataset(seed, safe_count);
+        let core = EnsembleCore::train(seed, safe_count, &samples, &[0, 1, 2, 3, 6], &[4, 5, 7]);
+        Self { core }
+    }
+
+    pub fn load_or_train(weights_path: &Path) -> Self {
+        if let Ok(raw) = std::fs::read_to_string(weights_path) {
+            if let Ok(model) = serde_json::from_str::<Self>(&raw) {
+                if model.core.is_valid() {
+                    return model;
+                }
+            }
+        }
+
+        let model = Self::train_from_seed(DEFAULT_BUYER_SEED, DEFAULT_SAMPLE_COUNT);
+        persist_json_safely(weights_path, &model);
+        model
+    }
+
+    pub fn roc_auc(&self) -> f64 {
+        self.core.roc_auc
+    }
+
+    pub fn predict(&self, features: &BuyerFeatures) -> MlPrediction {
+        let vec = features.to_vec();
+        let prob = self.core.predict_probability(&vec);
+        let ml_score = (prob * 100.0).clamp(0.0, 100.0);
+        let contribs = self.core.feature_contributions(&vec);
+
+        let mut ranked: Vec<(usize, f64)> = contribs
+            .iter()
+            .enumerate()
+            .filter(|&(idx, &val)| val > 0.02 && buyer_feature_is_risk_active(idx, features))
+            .map(|(idx, &val)| (idx, val))
+            .collect();
+
+        ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal));
+        ranked.truncate(2);
+
+        let total_positive: f64 = ranked.iter().map(|(_, v)| *v).sum();
+        let scale_budget = (ml_score * 0.55).clamp(4.0, 55.0);
+
+        let reasons = ranked
+            .into_iter()
+            .map(|(idx, raw_contrib)| {
+                let impact = if total_positive > 1e-9 {
+                    ((raw_contrib / total_positive) * scale_budget * 10.0).round() / 10.0
+                } else {
+                    0.0
+                };
+                build_buyer_ml_reason(idx, features, impact.max(0.5))
+            })
+            .collect();
+
+        MlPrediction { ml_score, reasons }
+    }
+}
+
+fn persist_json_safely<T: Serialize>(weights_path: &Path, model: &T) {
+    if let Some(parent) = weights_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
+    if let Ok(json) = serde_json::to_string(model) {
+        let _ = std::fs::write(weights_path, json);
+    }
+}
+
+fn seller_feature_is_risk_active(
     idx: usize,
     raw: &TransactionFeatures,
     vec: &[f64; FEATURE_COUNT],
@@ -207,7 +295,21 @@ fn feature_is_risk_active(
     }
 }
 
-fn build_ml_reason(idx: usize, raw: &TransactionFeatures, impact: f64) -> ReasonItem {
+fn buyer_feature_is_risk_active(idx: usize, raw: &BuyerFeatures) -> bool {
+    match idx {
+        0 => raw.discount_percent >= 25.0,
+        1 => raw.account_age_days <= 45,
+        2 => raw.review_count < 10,
+        3 => raw.rating < 3.8,
+        4 => raw.requires_full_prepayment,
+        5 => raw.refuses_pickup,
+        6 => raw.community_complaints >= 1,
+        7 => raw.suspicious_signals,
+        _ => false,
+    }
+}
+
+fn build_seller_ml_reason(idx: usize, raw: &TransactionFeatures, impact: f64) -> ReasonItem {
     let (code, title_ru, title_en, description_ru, description_en) = match idx {
         0 => (
             "ML_AMOUNT_PATTERN",
@@ -310,7 +412,118 @@ fn build_ml_reason(idx: usize, raw: &TransactionFeatures, impact: f64) -> Reason
     }
 }
 
-fn train_gbdt_stumps(train: &[LabeledSample], num_stumps: usize) -> (f64, Vec<DecisionStump>) {
+fn build_buyer_ml_reason(idx: usize, raw: &BuyerFeatures, impact: f64) -> ReasonItem {
+    let (code, title_ru, title_en, description_ru, description_en) = match idx {
+        0 => (
+            "ML_BUYER_DISCOUNT",
+            "Аномальная скидка от рынка".to_string(),
+            "Steep Below-Market Discount".to_string(),
+            format!(
+                "Цена ниже рыночной на {:.0}% — типичная приманка мошеннических витрин.",
+                raw.discount_percent
+            ),
+            format!(
+                "Price is {:.0}% below market average, a frequent bait signal.",
+                raw.discount_percent
+            ),
+        ),
+        1 => (
+            "ML_BUYER_ACCOUNT_AGE",
+            "Свежий аккаунт продавца".to_string(),
+            "Fresh Seller Profile".to_string(),
+            format!(
+                "Профиль создан {} дн. назад и не имеет длительной торговой истории.",
+                raw.account_age_days.max(0)
+            ),
+            format!(
+                "Seller profile is only {} days old with minimal track record.",
+                raw.account_age_days.max(0)
+            ),
+        ),
+        2 => (
+            "ML_BUYER_LOW_REVIEWS",
+            "Мало подтверждённых отзывов".to_string(),
+            "Thin Review History".to_string(),
+            format!(
+                "Найдено всего {} отзывов — недостаточно для уверенной оценки надёжности.",
+                raw.review_count
+            ),
+            format!(
+                "Only {} reviews recorded, providing weak buyer verification.",
+                raw.review_count
+            ),
+        ),
+        3 => (
+            "ML_BUYER_LOW_RATING",
+            "Низкий рейтинг продавца".to_string(),
+            "Low Seller Rating".to_string(),
+            format!(
+                "Рейтинг {:.1}/5.0 указывает на частые споры и проблемы с доставкой.",
+                raw.rating
+            ),
+            format!(
+                "Rating of {:.1}/5.0 signals recurring fulfillment or trust issues.",
+                raw.rating
+            ),
+        ),
+        4 => (
+            "ML_BUYER_PREPAYMENT",
+            "Требование 100% предоплаты".to_string(),
+            "Upfront Prepayment Demand".to_string(),
+            "Запрос полной предоплаты без защиты сделки повышает риск потери средств."
+                .to_string(),
+            "Demanding 100% prepayment without escrow protection raises loss risk.".to_string(),
+        ),
+        5 => (
+            "ML_BUYER_NO_PICKUP",
+            "Отказ от самовывоза".to_string(),
+            "No In-Person Pickup".to_string(),
+            "Невозможность лично осмотреть или забрать товар статистически связана со скамом."
+                .to_string(),
+            "Refusing local pickup or inspection strongly correlates with seller scams."
+                .to_string(),
+        ),
+        6 => (
+            "ML_BUYER_COMPLAINTS",
+            "Жалобы в базе VeriFlow".to_string(),
+            "Prior Buyer Complaints".to_string(),
+            format!(
+                "По этому продавцу зафиксировано жалоб от покупателей: {}.",
+                raw.community_complaints
+            ),
+            format!(
+                "{} community scam reports are linked to this seller.",
+                raw.community_complaints
+            ),
+        ),
+        _ => (
+            "ML_BUYER_SIGNALS",
+            "Подозрительный домен или фото".to_string(),
+            "Suspicious Target Signals".to_string(),
+            "Выявлены признаки подмены URL, рискового домена или стоковых фотографий."
+                .to_string(),
+            "Detected risky domain patterns, disposable contacts, or suspected stock photos."
+                .to_string(),
+        ),
+    };
+
+    ReasonItem {
+        code: code.to_string(),
+        source: "ML".to_string(),
+        impact,
+        title_ru,
+        title_en,
+        description_ru,
+        description_en,
+    }
+}
+
+fn train_gbdt_stumps(
+    train: &[LabeledSample],
+    num_stumps: usize,
+    continuous_features: &[usize],
+    binary_features: &[usize],
+) -> (f64, Vec<DecisionStump>) {
     let n = train.len();
     let pos_count = train.iter().filter(|s| s.label == 1).count() as f64;
     let p_pos = (pos_count / n as f64).clamp(0.01, 0.99);
@@ -320,9 +533,6 @@ fn train_gbdt_stumps(train: &[LabeledSample], num_stumps: usize) -> (f64, Vec<De
     let mut grads = vec![0.0_f64; n];
     let mut hess = vec![0.0_f64; n];
 
-    // Pre-sort sample indices once for the 3 continuous/count features (0, 3, 6).
-    let continuous_features = [0usize, 3, 6];
-    let binary_features = [1usize, 2, 4, 5, 7];
     let sorted_by_feat: Vec<(usize, Vec<usize>)> = continuous_features
         .iter()
         .map(|&f| {
@@ -355,8 +565,7 @@ fn train_gbdt_stumps(train: &[LabeledSample], num_stumps: usize) -> (f64, Vec<De
         let mut best_gain = 0.0_f64;
         let mut best_stump: Option<(usize, f64, f64, f64, usize)> = None;
 
-        // Binary features: single split at 0.5
-        for &f in &binary_features {
+        for &f in binary_features {
             let mut g_right = 0.0_f64;
             let mut h_right = 0.0_f64;
             let mut count_right = 0usize;
@@ -384,7 +593,6 @@ fn train_gbdt_stumps(train: &[LabeledSample], num_stumps: usize) -> (f64, Vec<De
             }
         }
 
-        // Continuous features: single linear scan on pre-sorted indices
         for (f, idxs) in &sorted_by_feat {
             let mut g_left = 0.0_f64;
             let mut h_left = 0.0_f64;
@@ -480,7 +688,6 @@ fn train_logistic_regression(
     let mut weights = vec![0.0_f64; FEATURE_COUNT];
     let mut bias = 0.0_f64;
 
-    // Adam optimizer over 65 full-batch epochs
     let mut m_w = vec![0.0_f64; FEATURE_COUNT];
     let mut v_w = vec![0.0_f64; FEATURE_COUNT];
     let mut m_b = 0.0_f64;

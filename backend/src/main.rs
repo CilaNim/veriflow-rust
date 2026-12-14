@@ -8,7 +8,7 @@ use axum::{
         header::{AUTHORIZATION, CONTENT_TYPE},
         HeaderValue, Method,
     },
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use tower_http::cors::CorsLayer;
@@ -16,8 +16,9 @@ use tower_http::cors::CorsLayer;
 use veriflow_backend::{
     config::Config,
     firebase::{auth::new_auth_cache, firestore::FirestoreClient},
-    handlers::{activity, auth, metrics, network, settings, transactions},
-    ml::model::FraudModel,
+    handlers::{activity, auth, buyer_checks, metrics, network, settings, transactions},
+    ml::model::{BuyerFraudModel, FraudModel},
+    new_pending_challenge_cache,
     services::ip_service::new_ip_cache,
     AppState,
 };
@@ -36,7 +37,14 @@ async fn main() {
     tracing::info!(
         roc_auc = model.roc_auc(),
         weights_path = %config.model_weights_path,
-        "FraudModel ready"
+        "Seller FraudModel ready"
+    );
+
+    let buyer_model = BuyerFraudModel::load_or_train(Path::new(&config.buyer_model_weights_path));
+    tracing::info!(
+        roc_auc = buyer_model.roc_auc(),
+        weights_path = %config.buyer_model_weights_path,
+        "BuyerFraudModel ready"
     );
 
     let firestore = FirestoreClient::new(http.clone(), config.firebase_project_id.clone());
@@ -46,8 +54,10 @@ async fn main() {
         http,
         firestore,
         model: Arc::new(model),
+        buyer_model: Arc::new(buyer_model),
         auth_cache: new_auth_cache(),
         ip_cache: new_ip_cache(),
+        ip_challenges: new_pending_challenge_cache(),
     };
 
     let allowed_origins: Vec<HeaderValue> = state
@@ -74,7 +84,33 @@ async fn main() {
         .route("/network/ip", get(network::get_ip))
         .route("/auth/register", post(auth::register))
         .route("/auth/login", post(auth::login))
+        .route("/auth/verify-ip", post(auth::verify_ip))
         .route("/auth/me", get(auth::me))
+        .route("/auth/role", patch(auth::update_role))
+        .route("/auth/trusted-ips", get(auth::get_trusted_ips))
+        .route("/auth/trusted-ips/:ip", delete(auth::revoke_trusted_ip))
+        .route("/buyer/checks/analyze", post(buyer_checks::analyze))
+        .route("/buyer/checks", get(buyer_checks::list))
+        .route("/buyer/checks/export", get(buyer_checks::export_csv))
+        .route(
+            "/buyer/checks/:id/report",
+            patch(buyer_checks::report_feedback),
+        )
+        .route("/buyer/stats", get(buyer_checks::stats))
+        .route(
+            "/seller/transactions/analyze",
+            post(transactions::analyze_transaction),
+        )
+        .route("/seller/transactions", get(transactions::list_transactions))
+        .route(
+            "/seller/transactions/export",
+            get(transactions::export_transactions_csv),
+        )
+        .route(
+            "/seller/transactions/:id/decision",
+            patch(transactions::override_decision),
+        )
+        .route("/seller/metrics", get(metrics::get_metrics))
         .route("/transactions/analyze", post(transactions::analyze_transaction))
         .route("/transactions", get(transactions::list_transactions))
         .route("/transactions/export", get(transactions::export_transactions_csv))
