@@ -4,4 +4,5 @@
 backend/.env
 *.key.json
 model_weights.json
+buyer_model_weights.json
 .DS_Store
