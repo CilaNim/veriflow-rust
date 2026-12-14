@@ -57,7 +57,7 @@ pub fn TransactionDrawer() -> impl IntoView {
                     ctx.selected_tx.set(Some(updated));
                     ctx.trigger_refresh();
                     ctx.log_event(
-                        "dashboard",
+                        "seller_dashboard",
                         "override_decision",
                         format!("Overrode {tx_id} to {decision}"),
                     );
@@ -73,11 +73,11 @@ pub fn TransactionDrawer() -> impl IntoView {
     view! {
         <Show when=move || ctx.selected_tx.get().is_some()>
             <div
-                class="fixed inset-0 z-40 bg-gray-900/30"
+                class="fixed inset-0 z-40 bg-[#1D191A]/30"
                 on:click=move |_| ctx.selected_tx.set(None)
             ></div>
 
-            <aside class="fixed top-0 right-0 z-50 h-full w-full max-w-lg bg-white border-l border-[#E5E7EB] flex flex-col overflow-hidden">
+            <aside class="fixed top-0 right-0 z-50 h-full w-full max-w-lg bg-white border-l border-[#EAE3E1] flex flex-col overflow-hidden">
                 {move || {
                     let Some(tx) = ctx.selected_tx.get() else {
                         return view! { <div></div> }.into_view();
@@ -93,27 +93,27 @@ pub fn TransactionDrawer() -> impl IntoView {
                     });
 
                     view! {
-                        <div class="px-6 py-4 border-b border-[#E5E7EB] flex items-start justify-between gap-3 bg-white">
+                        <div class="px-6 py-4 border-b border-[#EAE3E1] flex items-start justify-between gap-3 bg-white">
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <h2 class="text-base font-semibold text-gray-900">
+                                    <h2 class="text-base font-bold text-[#1D191A]">
                                         {t.drawer_title}
                                     </h2>
                                     <StatusBadge status=tx.final_status.clone() />
                                     {tx.is_overridden.then(|| view! {
-                                        <span class="px-1.5 py-0.5 rounded bg-[#F9FAFB] border border-[#E5E7EB] text-[11px] font-medium text-gray-600">
+                                        <span class="px-2 py-0.5 rounded bg-[#FAF8F7] border border-[#EAE3E1] text-[11px] font-medium text-[#6E6567]">
                                             {t.drawer_overridden_badge}
                                         </span>
                                     })}
                                 </div>
-                                <div class="mt-1 font-mono tabular-nums text-xs text-gray-500">
+                                <div class="mt-1 font-mono tabular-nums text-xs text-[#6E6567]">
                                     {format!("{} · {:.2} {} (${:.2} USD)", tx.id, tx.amount, tx.currency, tx.amount_usd)}
                                 </div>
                             </div>
 
                             <button
                                 type="button"
-                                class="px-2.5 py-1 rounded border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-medium text-gray-700"
+                                class="px-3 py-1 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#1D191A]"
                                 on:click=move |_| ctx.selected_tx.set(None)
                             >
                                 {t.close}
@@ -122,82 +122,82 @@ pub fn TransactionDrawer() -> impl IntoView {
 
                         <div class="flex-1 overflow-y-auto p-6 space-y-6">
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB]">
-                                    <div class="text-[11px] text-gray-500">{t.drawer_ml_score}</div>
-                                    <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[11px] text-[#6E6567]">{t.drawer_ml_score}</div>
+                                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                         {format!("{:.1}", tx.ml_score)}
                                     </div>
                                 </div>
-                                <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB]">
-                                    <div class="text-[11px] text-gray-500">{t.drawer_rule_score}</div>
-                                    <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[11px] text-[#6E6567]">{t.drawer_rule_score}</div>
+                                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                         {format!("{:.1}", tx.rule_score)}
                                     </div>
                                 </div>
-                                <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB]">
-                                    <div class="text-[11px] text-gray-500">{t.drawer_final_score}</div>
-                                    <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[11px] text-[#6E6567]">{t.drawer_final_score}</div>
+                                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                         {format!("{:.1}", tx.risk_score)}
                                     </div>
                                 </div>
-                                <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB]">
-                                    <div class="text-[11px] text-gray-500">{t.drawer_latency}</div>
-                                    <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[11px] text-[#6E6567]">{t.drawer_latency}</div>
+                                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                         {format!("{:.2} ms", tx.latency_ms)}
                                     </div>
                                 </div>
                             </div>
 
-                            <section class="border border-[#E5E7EB] rounded-lg p-4">
-                                <h3 class="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-3">
+                            <section class="border border-[#EAE3E1] rounded-2xl p-4">
+                                <h3 class="text-xs font-bold text-[#1D191A] uppercase tracking-wide mb-3">
                                     {t.drawer_meta_section}
                                 </h3>
                                 <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_email}</dt>
-                                        <dd class="mt-0.5 font-medium text-gray-900 break-all">{tx.user_email.clone()}</dd>
+                                        <dt class="text-[#6E6567]">{t.drawer_email}</dt>
+                                        <dd class="mt-0.5 font-medium text-[#1D191A] break-all">{tx.user_email.clone()}</dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_card}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_card}</dt>
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
                                             {format!("{}****{} ({})", tx.card_bin, tx.card_last4, tx.card_country)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_category}</dt>
-                                        <dd class="mt-0.5 text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_category}</dt>
+                                        <dd class="mt-0.5 text-[#1D191A]">
                                             {category_label(lang, &tx.merchant_category)}
                                             {(!tx.merchant_name.is_empty()).then(|| format!(" · {}", tx.merchant_name))}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_ip}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_ip}</dt>
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
                                             {format!("{} ({})", tx.ip_address, tx.ip_country)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_geo_mismatch}</dt>
-                                        <dd class="mt-0.5 font-medium text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_geo_mismatch}</dt>
+                                        <dd class="mt-0.5 font-medium text-[#1D191A]">
                                             {if tx.geo_mismatch { t.yes } else { t.no }}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_new_device}</dt>
-                                        <dd class="mt-0.5 font-medium text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_new_device}</dt>
+                                        <dd class="mt-0.5 font-medium text-[#1D191A]">
                                             {if tx.is_new_device { t.yes } else { t.no }}
                                             {format!(" · {}", tx.device_id)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_account_age}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_account_age}</dt>
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
                                             {format!("{} {}", tx.account_age_days, t.drawer_days_unit)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-gray-500">{t.drawer_velocity}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-gray-900">
+                                        <dt class="text-[#6E6567]">{t.drawer_velocity}</dt>
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
                                             {tx.velocity_10m.to_string()}
                                         </dd>
                                     </div>
@@ -205,12 +205,12 @@ pub fn TransactionDrawer() -> impl IntoView {
                             </section>
 
                             <section>
-                                <h3 class="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-2.5">
+                                <h3 class="text-xs font-bold text-[#1D191A] uppercase tracking-wide mb-2.5">
                                     {t.drawer_reasons_title}
                                 </h3>
                                 {if sorted_reasons.is_empty() {
                                     view! {
-                                        <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-gray-500">
+                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs text-[#6E6567]">
                                             {t.drawer_no_reasons}
                                         </div>
                                     }.into_view()
@@ -223,24 +223,24 @@ pub fn TransactionDrawer() -> impl IntoView {
                                                     let title = if lang == Lang::Ru { r.title_ru } else { r.title_en };
                                                     let desc = if lang == Lang::Ru { r.description_ru } else { r.description_en };
                                                     let source_badge = if r.source.to_uppercase() == "ML" {
-                                                        "px-1.5 py-0.5 rounded bg-gray-900 text-white font-mono text-[10px] font-semibold"
+                                                        "px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold"
                                                     } else {
-                                                        "px-1.5 py-0.5 rounded bg-[#F9FAFB] text-gray-700 border border-[#E5E7EB] font-mono text-[10px] font-semibold"
+                                                        "px-1.5 py-0.5 rounded bg-[#FAF8F7] text-[#6E6567] border border-[#EAE3E1] font-mono text-[10px] font-semibold"
                                                     };
                                                     view! {
-                                                        <div class="p-3 rounded-md border border-[#E5E7EB] bg-white">
+                                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-white">
                                                             <div class="flex items-center justify-between gap-2">
                                                                 <div class="flex items-center gap-2 min-w-0">
                                                                     <span class=source_badge>{r.source}</span>
-                                                                    <span class="text-xs font-semibold text-gray-900 truncate">
+                                                                    <span class="text-xs font-semibold text-[#1D191A] truncate">
                                                                         {title}
                                                                     </span>
                                                                 </div>
-                                                                <span class="font-mono tabular-nums text-xs font-semibold text-gray-900 shrink-0">
+                                                                <span class="font-mono tabular-nums text-xs font-semibold text-[#1D191A] shrink-0">
                                                                     {format!("+{:.1}", r.impact)}
                                                                 </span>
                                                             </div>
-                                                            <p class="mt-1 text-xs text-gray-600 leading-relaxed">
+                                                            <p class="mt-1 text-xs text-[#6E6567] leading-relaxed">
                                                                 {desc}
                                                             </p>
                                                         </div>
@@ -252,13 +252,13 @@ pub fn TransactionDrawer() -> impl IntoView {
                                 }}
                             </section>
 
-                            <section class="border border-[#E5E7EB] rounded-lg p-4 bg-[#F9FAFB]">
-                                <h3 class="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-3">
+                            <section class="border border-[#EAE3E1] rounded-2xl p-4 bg-[#FAF8F7]">
+                                <h3 class="text-xs font-bold text-[#1D191A] uppercase tracking-wide mb-3">
                                     {t.drawer_override_title}
                                 </h3>
                                 <form class="space-y-3" on:submit=on_override>
                                     <div>
-                                        <label class="block text-xs font-medium text-gray-700 mb-1.5">
+                                        <label class="block text-xs font-medium text-[#1D191A] mb-1.5">
                                             {t.drawer_override_verdict}
                                         </label>
                                         <div class="grid grid-cols-3 gap-2">
@@ -270,9 +270,9 @@ pub fn TransactionDrawer() -> impl IntoView {
                                                             type="button"
                                                             class=move || {
                                                                 if override_verdict.get() == v {
-                                                                    "py-1.5 px-2 rounded border border-gray-900 bg-gray-900 text-white text-xs font-medium"
+                                                                    "py-1.5 px-2 rounded-xl border border-[#6B242B] bg-[#6B242B] text-white text-xs font-semibold"
                                                                 } else {
-                                                                    "py-1.5 px-2 rounded border border-[#E5E7EB] bg-white text-gray-700 hover:bg-gray-50 text-xs font-medium"
+                                                                    "py-1.5 px-2 rounded-xl border border-[#EAE3E1] bg-white text-[#1D191A] hover:bg-[#FAF8F7] text-xs font-medium"
                                                                 }
                                                             }
                                                             on:click=move |_| override_verdict.set(v.to_string())
@@ -286,12 +286,12 @@ pub fn TransactionDrawer() -> impl IntoView {
                                     </div>
 
                                     <div>
-                                        <label class="block text-xs font-medium text-gray-700 mb-1">
+                                        <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                             {t.drawer_override_note}
                                         </label>
                                         <textarea
                                             rows="2"
-                                            class="w-full px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                            class="w-full px-3 py-2 text-xs bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                             placeholder=t.drawer_override_note_placeholder
                                             prop:value=move || override_note.get()
                                             on:input=move |ev| override_note.set(event_target_value(&ev))
@@ -300,7 +300,7 @@ pub fn TransactionDrawer() -> impl IntoView {
 
                                     {move || {
                                         error_msg.get().map(|err| view! {
-                                            <div class="px-3 py-2 rounded bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                                            <div class="px-3 py-2 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                                                 {err}
                                             </div>
                                         })
@@ -308,7 +308,7 @@ pub fn TransactionDrawer() -> impl IntoView {
 
                                     {move || {
                                         saved_ok.get().then(|| view! {
-                                            <div class="px-3 py-2 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#15803D]">
+                                            <div class="px-3 py-2 rounded-xl bg-[#EDF7F0] border border-[#C6E6CF] text-xs text-[#216E39]">
                                                 {texts(ctx.lang.get()).drawer_override_saved}
                                             </div>
                                         })
@@ -317,7 +317,7 @@ pub fn TransactionDrawer() -> impl IntoView {
                                     <button
                                         type="submit"
                                         disabled=move || saving.get()
-                                        class="w-full py-2 px-4 rounded-md bg-gray-900 hover:bg-gray-800 text-xs font-medium text-white disabled:opacity-60 transition-colors"
+                                        class="w-full py-2 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60 transition-colors"
                                     >
                                         {move || {
                                             let cur_t = texts(ctx.lang.get());

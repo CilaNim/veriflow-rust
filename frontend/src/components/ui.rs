@@ -20,10 +20,10 @@ pub fn StatusBadge(#[prop(into)] status: MaybeSignal<String>) -> impl IntoView {
             let raw = status.get();
             let upper = raw.to_uppercase();
             let classes = match upper.as_str() {
-                "APPROVE" => "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]",
-                "REVIEW" => "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]",
-                "BLOCK" => "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]",
-                _ => "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200",
+                "APPROVE" | "SAFE" => "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#EDF7F0] text-[#216E39] border border-[#C6E6CF]",
+                "REVIEW" | "CAUTION" => "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FDF5E7] text-[#B56A10] border border-[#F3D9AD]",
+                "BLOCK" | "SCAM" => "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FBECEB] text-[#B92D2D] border border-[#F2C4C2]",
+                _ => "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FAF8F7] text-[#6E6567] border border-[#EAE3E1]",
             };
             let label = verdict_label(ctx.lang.get(), &upper);
             view! {
@@ -39,19 +39,19 @@ pub fn RiskBar(#[prop(into)] score: MaybeSignal<f64>) -> impl IntoView {
         {move || {
             let s = score.get().clamp(0.0, 100.0);
             let bar_color = if s >= 70.0 {
-                "bg-[#B91C1C]"
+                "bg-[#B92D2D]"
             } else if s >= 35.0 {
-                "bg-[#B45309]"
+                "bg-[#B56A10]"
             } else {
-                "bg-[#15803D]"
+                "bg-[#216E39]"
             };
             let width_style = format!("width: {:.1}%;", s);
             view! {
                 <div class="flex items-center gap-2">
-                    <div class="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden shrink-0">
+                    <div class="w-16 h-1.5 bg-[#EAE3E1] rounded-full overflow-hidden shrink-0">
                         <div class=format!("h-full rounded-full {bar_color}") style=width_style></div>
                     </div>
-                    <span class="font-mono tabular-nums text-xs font-medium text-gray-800 w-9 text-right">
+                    <span class="font-mono tabular-nums text-xs font-medium text-[#1D191A] w-9 text-right">
                         {format!("{:.1}", s)}
                     </span>
                 </div>
@@ -67,18 +67,18 @@ pub fn KpiCard(
     #[prop(optional, into)] subtext: Option<MaybeSignal<String>>,
 ) -> impl IntoView {
     view! {
-        <div class="bg-white border border-[#E5E7EB] rounded-lg p-4">
-            <div class="text-xs font-medium text-gray-500 uppercase tracking-wide">
+        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-4">
+            <div class="text-xs font-medium text-[#6E6567] uppercase tracking-wide">
                 {move || label.get()}
             </div>
-            <div class="mt-1.5 text-2xl font-semibold text-gray-900 font-mono tabular-nums">
+            <div class="mt-1.5 text-2xl font-semibold text-[#1D191A] font-mono tabular-nums">
                 {move || value.get()}
             </div>
             {move || {
                 subtext.as_ref().map(|sub| {
                     let text = sub.get();
                     view! {
-                        <div class="mt-1 text-xs text-gray-500 font-mono tabular-nums">{text}</div>
+                        <div class="mt-1 text-xs text-[#6E6567] font-mono tabular-nums">{text}</div>
                     }
                 })
             }}

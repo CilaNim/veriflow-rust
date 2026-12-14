@@ -9,16 +9,14 @@ use crate::types::{MetricsResponse, TransactionRecord};
 fn format_short_time(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.len() >= 19 {
-        let date = &trimmed[0..10];
-        let time = &trimmed[11..19];
-        format!("{date} {time}")
+        format!("{} {}", &trimmed[0..10], &trimmed[11..19])
     } else {
         trimmed.to_string()
     }
 }
 
 #[component]
-pub fn DashboardView() -> impl IntoView {
+pub fn SellerDashboardView() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
     let status_filter = create_rw_signal("ALL".to_string());
@@ -30,7 +28,6 @@ pub fn DashboardView() -> impl IntoView {
     let error_msg = create_rw_signal(Option::<String>::None);
     let request_seq = create_rw_signal(0u64);
 
-    // Fetch metrics whenever refresh_tick changes
     create_effect(move |_| {
         let _tick = ctx.refresh_tick.get();
         let Some(auth) = ctx.session.get() else {
@@ -45,7 +42,6 @@ pub fn DashboardView() -> impl IntoView {
         });
     });
 
-    // Fetch transactions whenever refresh_tick, status_filter, or search_query changes
     create_effect(move |_| {
         let _tick = ctx.refresh_tick.get();
         let status = status_filter.get();
@@ -61,11 +57,7 @@ pub fn DashboardView() -> impl IntoView {
 
         let token = auth.id_token;
         spawn_local(async move {
-            let status_arg = if status == "ALL" {
-                None
-            } else {
-                Some(status.as_str())
-            };
+            let status_arg = if status == "ALL" { None } else { Some(status.as_str()) };
             let search_arg = if search.trim().is_empty() {
                 None
             } else {
@@ -102,7 +94,7 @@ pub fn DashboardView() -> impl IntoView {
                     if let Err(err) = download_csv_file("veriflow_transactions.csv", &csv) {
                         error_msg.set(Some(err));
                     } else {
-                        ctx.log_event("dashboard", "export_csv", "Exported transactions CSV");
+                        ctx.log_event("seller_dashboard", "export_csv", "Exported transactions CSV");
                     }
                 }
                 Err(err) => error_msg.set(Some(err)),
@@ -113,13 +105,13 @@ pub fn DashboardView() -> impl IntoView {
     let filter_buttons = ["ALL", "APPROVE", "REVIEW", "BLOCK"];
 
     view! {
-        <div class="max-w-7xl mx-auto space-y-6">
+        <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-xl font-semibold text-gray-900">
+                    <h1 class="text-xl font-bold text-[#1D191A]">
                         {move || texts(ctx.lang.get()).dash_title}
                     </h1>
-                    <p class="mt-0.5 text-sm text-gray-500">
+                    <p class="mt-0.5 text-sm text-[#6E6567]">
                         {move || texts(ctx.lang.get()).dash_subtitle}
                     </p>
                 </div>
@@ -127,9 +119,9 @@ pub fn DashboardView() -> impl IntoView {
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
-                        class="px-3 py-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-medium text-gray-700 transition-colors"
+                        class="px-3.5 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#1D191A] transition-colors"
                         on:click=move |_| {
-                            ctx.log_event("dashboard", "refresh", "Refreshed transaction queue");
+                            ctx.log_event("seller_dashboard", "refresh", "Refreshed transaction queue");
                             ctx.trigger_refresh();
                         }
                     >
@@ -138,7 +130,7 @@ pub fn DashboardView() -> impl IntoView {
                     <button
                         type="button"
                         disabled=move || exporting.get()
-                        class="px-3 py-1.5 rounded-md bg-gray-900 hover:bg-gray-800 text-xs font-medium text-white disabled:opacity-60 transition-colors"
+                        class="px-4 py-2 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60 transition-colors"
                         on:click=on_export_csv
                     >
                         {move || texts(ctx.lang.get()).dash_export_csv}
@@ -214,15 +206,15 @@ pub fn DashboardView() -> impl IntoView {
 
             {move || {
                 error_msg.get().map(|err| view! {
-                    <div class="px-4 py-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                    <div class="px-4 py-2.5 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                         {err}
                     </div>
                 })
             }}
 
-            <div class="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-                <div class="p-4 border-b border-[#E5E7EB] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                    <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F9FAFB] border border-[#E5E7EB] rounded-md">
+            <div class="bg-white border border-[#EAE3E1] rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-[#EAE3E1] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-[#FAF8F7] border border-[#EAE3E1] rounded-xl">
                         {filter_buttons
                             .into_iter()
                             .map(|code| {
@@ -231,14 +223,14 @@ pub fn DashboardView() -> impl IntoView {
                                         type="button"
                                         class=move || {
                                             if status_filter.get() == code {
-                                                "px-3 py-1 rounded text-xs font-medium bg-white text-gray-900 border border-[#E5E7EB]"
+                                                "px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#1D191A] border border-[#EAE3E1]"
                                             } else {
-                                                "px-3 py-1 rounded text-xs font-medium text-gray-600 hover:text-gray-900"
+                                                "px-3 py-1 rounded-lg text-xs font-medium text-[#6E6567] hover:text-[#1D191A]"
                                             }
                                         }
                                         on:click=move |_| {
                                             status_filter.set(code.to_string());
-                                            ctx.log_event("dashboard", "filter_status", format!("Filter: {code}"));
+                                            ctx.log_event("seller_dashboard", "filter_status", format!("Filter: {code}"));
                                         }
                                     >
                                         {move || {
@@ -259,16 +251,10 @@ pub fn DashboardView() -> impl IntoView {
                     <div class="w-full md:w-72">
                         <input
                             type="text"
-                            class="w-full px-3 py-1.5 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                            class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                             placeholder=move || texts(ctx.lang.get()).dash_search_placeholder
                             prop:value=move || search_query.get()
                             on:input=move |ev| search_query.set(event_target_value(&ev))
-                            on:change=move |_| {
-                                let q = search_query.get_untracked();
-                                if !q.trim().is_empty() {
-                                    ctx.log_event("dashboard", "search", format!("Search: {}", q.trim()));
-                                }
-                            }
                         />
                     </div>
                 </div>
@@ -276,7 +262,7 @@ pub fn DashboardView() -> impl IntoView {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                            <tr class="bg-[#FAF8F7] border-b border-[#EAE3E1] text-[11px] font-semibold text-[#6E6567] uppercase tracking-wider">
                                 <th class="py-2.5 px-4">{move || texts(ctx.lang.get()).dash_col_id}</th>
                                 <th class="py-2.5 px-4">{move || texts(ctx.lang.get()).dash_col_customer}</th>
                                 <th class="py-2.5 px-4">{move || texts(ctx.lang.get()).dash_col_amount}</th>
@@ -286,14 +272,14 @@ pub fn DashboardView() -> impl IntoView {
                                 <th class="py-2.5 px-4 text-right">{move || texts(ctx.lang.get()).dash_col_time}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[#E5E7EB] text-sm">
+                        <tbody class="divide-y divide-[#EAE3E1] text-sm">
                             {move || {
                                 let lang = ctx.lang.get();
                                 let t = texts(lang);
                                 if loading.get() && transactions.get().is_empty() {
                                     return view! {
                                         <tr>
-                                            <td colspan="7" class="py-10 px-4 text-center text-sm text-gray-500">
+                                            <td colspan="7" class="py-10 px-4 text-center text-sm text-[#6E6567]">
                                                 {t.loading}
                                             </td>
                                         </tr>
@@ -304,7 +290,7 @@ pub fn DashboardView() -> impl IntoView {
                                 if list.is_empty() {
                                     return view! {
                                         <tr>
-                                            <td colspan="7" class="py-10 px-4 text-center text-sm text-gray-500">
+                                            <td colspan="7" class="py-10 px-4 text-center text-sm text-[#6E6567]">
                                                 {t.dash_empty}
                                             </td>
                                         </tr>
@@ -326,10 +312,10 @@ pub fn DashboardView() -> impl IntoView {
 
                                         view! {
                                             <tr
-                                                class="hover:bg-[#F9FAFB] cursor-pointer transition-colors"
+                                                class="hover:bg-[#FAF8F7] cursor-pointer transition-colors"
                                                 on:click=move |_| {
                                                     ctx.log_event(
-                                                        "dashboard",
+                                                        "seller_dashboard",
                                                         "inspect_transaction",
                                                         format!("Opened transaction {}", tx_for_click.id),
                                                     );
@@ -337,37 +323,35 @@ pub fn DashboardView() -> impl IntoView {
                                                 }
                                             >
                                                 <td class="py-3 px-4 align-middle">
-                                                    <div class="font-mono tabular-nums text-xs font-medium text-gray-900">
+                                                    <div class="font-mono tabular-nums text-xs font-medium text-[#1D191A]">
                                                         {short_id}
                                                     </div>
-                                                    <div class="text-[11px] text-gray-500">
-                                                        {cat}
-                                                    </div>
+                                                    <div class="text-[11px] text-[#6E6567]">{cat}</div>
                                                 </td>
                                                 <td class="py-3 px-4 align-middle">
-                                                    <div class="text-xs font-medium text-gray-900">
+                                                    <div class="text-xs font-medium text-[#1D191A]">
                                                         {tx.user_email.clone()}
                                                     </div>
-                                                    <div class="font-mono tabular-nums text-[11px] text-gray-500">
+                                                    <div class="font-mono tabular-nums text-[11px] text-[#6E6567]">
                                                         {format!("{}****{} ({})", tx.card_bin, tx.card_last4, tx.card_country)}
                                                     </div>
                                                 </td>
                                                 <td class="py-3 px-4 align-middle">
-                                                    <div class="font-mono tabular-nums text-xs font-medium text-gray-900">
+                                                    <div class="font-mono tabular-nums text-xs font-medium text-[#1D191A]">
                                                         {format!("{:.2} {}", tx.amount, tx.currency)}
                                                     </div>
                                                     {show_usd.then(|| view! {
-                                                        <div class="font-mono tabular-nums text-[11px] text-gray-500">
+                                                        <div class="font-mono tabular-nums text-[11px] text-[#6E6567]">
                                                             {format!("${:.2} USD", tx.amount_usd)}
                                                         </div>
                                                     })}
                                                 </td>
                                                 <td class="py-3 px-4 align-middle">
-                                                    <div class="font-mono tabular-nums text-xs text-gray-800">
+                                                    <div class="font-mono tabular-nums text-xs text-[#1D191A]">
                                                         {format!("{} · {}", tx.ip_address, tx.ip_country)}
                                                     </div>
                                                     {tx.geo_mismatch.then(|| view! {
-                                                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] font-mono text-[10px] font-medium">
+                                                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-[#FDF5E7] text-[#B56A10] border border-[#F3D9AD] font-mono text-[10px] font-medium">
                                                             {geo_label}
                                                         </span>
                                                     })}
@@ -379,13 +363,13 @@ pub fn DashboardView() -> impl IntoView {
                                                     <div class="flex items-center gap-1.5">
                                                         <StatusBadge status=tx.final_status.clone() />
                                                         {tx.is_overridden.then(|| view! {
-                                                            <span class="text-[10px] font-medium text-gray-500 border border-[#E5E7EB] rounded px-1 py-0.5 bg-[#F9FAFB]">
+                                                            <span class="text-[10px] font-medium text-[#6E6567] border border-[#EAE3E1] rounded px-1.5 py-0.5 bg-[#FAF8F7]">
                                                                 {t.drawer_overridden_badge}
                                                             </span>
                                                         })}
                                                     </div>
                                                 </td>
-                                                <td class="py-3 px-4 align-middle text-right font-mono tabular-nums text-xs text-gray-500 whitespace-nowrap">
+                                                <td class="py-3 px-4 align-middle text-right font-mono tabular-nums text-xs text-[#6E6567] whitespace-nowrap">
                                                     {short_time}
                                                 </td>
                                             </tr>

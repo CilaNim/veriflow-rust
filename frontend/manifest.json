@@ -1,0 +1,9 @@
+{
+  "name": "VeriFlow AntiFraud",
+  "short_name": "VeriFlow",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F7",
+  "theme_color": "#6B242B",
+  "icons": []
+}

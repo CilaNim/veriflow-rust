@@ -1,9 +1,9 @@
 use leptos::*;
 
 use crate::api;
-use crate::app::AppContext;
+use crate::app::{AppContext, PendingIpChallenge, UserRole};
 use crate::i18n::{texts, Lang};
-use crate::types::{LoginRequest, RegisterRequest};
+use crate::types::{AuthResponse, LoginRequest, RegisterRequest};
 
 #[component]
 pub fn AuthView() -> impl IntoView {
@@ -35,58 +35,101 @@ pub fn AuthView() -> impl IntoView {
             return;
         }
 
+        let active_role = ctx
+            .role_selected
+            .get_untracked()
+            .unwrap_or(UserRole::Buyer)
+            .as_str()
+            .to_string();
+
         loading.set(true);
         error_msg.set(None);
 
         spawn_local(async move {
-            let result = if reg_mode {
-                api::register(&RegisterRequest {
+            if reg_mode {
+                let res = api::register(&RegisterRequest {
                     email: email_val,
                     password: password_val,
                     full_name: name_val,
+                    preferred_role: active_role,
                 })
-                .await
-            } else {
-                api::login(&LoginRequest {
-                    email: email_val,
-                    password: password_val,
-                })
-                .await
-            };
-
-            loading.set(false);
-            match result {
-                Ok(auth) => {
-                    ctx.set_session(Some(auth));
+                .await;
+                loading.set(false);
+                match res {
+                    Ok(auth) => ctx.set_session(Some(auth)),
+                    Err(err) => error_msg.set(Some(err)),
                 }
-                Err(err) => {
-                    error_msg.set(Some(err));
+            } else {
+                let res = api::login(&LoginRequest {
+                    email: email_val.clone(),
+                    password: password_val,
+                    preferred_role: Some(active_role),
+                })
+                .await;
+                loading.set(false);
+                match res {
+                    Ok(login_resp) => {
+                        if login_resp.status == "IP_CONFIRMATION_REQUIRED" {
+                            let challenge = PendingIpChallenge {
+                                challenge_id: login_resp.challenge_id.unwrap_or_default(),
+                                masked_email: login_resp
+                                    .masked_email
+                                    .unwrap_or_else(|| email_val.clone()),
+                                detected_ip: login_resp
+                                    .detected_ip
+                                    .unwrap_or_else(|| "unknown".to_string()),
+                                detected_country: login_resp
+                                    .detected_country
+                                    .unwrap_or_else(|| "UN".to_string()),
+                                demo_hint_code: login_resp.demo_hint_code,
+                                email: email_val,
+                            };
+                            ctx.set_pending_challenge(Some(challenge));
+                        } else if let (Some(id_token), Some(user)) =
+                            (login_resp.id_token, login_resp.user)
+                        {
+                            let auth = AuthResponse {
+                                id_token,
+                                refresh_token: login_resp.refresh_token.unwrap_or_default(),
+                                expires_in: login_resp
+                                    .expires_in
+                                    .unwrap_or_else(|| "3600".to_string()),
+                                user,
+                            };
+                            ctx.set_session(Some(auth));
+                        } else {
+                            error_msg.set(Some(
+                                "Unexpected authentication response from server.".to_string(),
+                            ));
+                        }
+                    }
+                    Err(err) => error_msg.set(Some(err)),
                 }
             }
         });
     };
 
     view! {
-        <div class="min-h-screen bg-[#F9FAFB] flex flex-col">
-            <header class="w-full px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB] bg-white">
+        <div class="min-h-screen bg-[#FAF8F7] flex flex-col">
+            <header class="w-full px-4 sm:px-6 py-4 flex items-center justify-between border-b border-[#EAE3E1] bg-white">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded bg-gray-900 text-white flex items-center justify-center font-mono text-xs font-semibold">
+                    <div class="w-8 h-8 rounded-xl bg-[#6B242B] text-white flex items-center justify-center font-mono text-xs font-semibold">
                         "VF"
                     </div>
                     <div>
-                        <div class="text-sm font-semibold text-gray-900 leading-tight">
+                        <div class="text-sm font-semibold text-[#1D191A] leading-tight">
                             {move || texts(ctx.lang.get()).brand_name}
                         </div>
-                        <div class="text-[11px] text-gray-500 leading-tight">
+                        <div class="text-[11px] text-[#6E6567] leading-tight">
                             {move || texts(ctx.lang.get()).brand_subtitle}
                         </div>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3">
-                    <div class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-gray-600">
-                        <span class="text-gray-500">{move || texts(ctx.lang.get()).auth_ip_label}</span>
-                        <span class="font-mono tabular-nums text-gray-900 font-medium">
+                <div class="flex items-center gap-2.5">
+                    <div class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs text-[#6E6567]">
+                        <span>{move || texts(ctx.lang.get()).auth_ip_label}</span>
+                        <span class="font-mono tabular-nums text-[#1D191A] font-medium">
                             {move || {
                                 let info = ctx.current_ip.get();
                                 format!("{} ({})", info.ip, info.country_code)
@@ -94,14 +137,22 @@ pub fn AuthView() -> impl IntoView {
                         </span>
                     </div>
 
-                    <div class="inline-flex rounded border border-[#E5E7EB] bg-[#F9FAFB] p-0.5 text-xs font-medium">
+                    <button
+                        type="button"
+                        class="px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#1D191A]"
+                        on:click=move |_| ctx.clear_role()
+                    >
+                        {move || texts(ctx.lang.get()).auth_switch_role}
+                    </button>
+
+                    <div class="inline-flex rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] p-0.5 text-xs font-medium">
                         <button
                             type="button"
                             class=move || {
                                 if ctx.lang.get() == Lang::Ru {
-                                    "px-2.5 py-1 rounded bg-white text-gray-900 border border-[#E5E7EB]"
+                                    "px-2.5 py-1 rounded-lg bg-[#6B242B] text-white"
                                 } else {
-                                    "px-2.5 py-1 rounded text-gray-500 hover:text-gray-900"
+                                    "px-2.5 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A]"
                                 }
                             }
                             on:click=move |_| ctx.set_lang(Lang::Ru)
@@ -112,9 +163,9 @@ pub fn AuthView() -> impl IntoView {
                             type="button"
                             class=move || {
                                 if ctx.lang.get() == Lang::En {
-                                    "px-2.5 py-1 rounded bg-white text-gray-900 border border-[#E5E7EB]"
+                                    "px-2.5 py-1 rounded-lg bg-[#6B242B] text-white"
                                 } else {
-                                    "px-2.5 py-1 rounded text-gray-500 hover:text-gray-900"
+                                    "px-2.5 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A]"
                                 }
                             }
                             on:click=move |_| ctx.set_lang(Lang::En)
@@ -126,24 +177,33 @@ pub fn AuthView() -> impl IntoView {
             </header>
 
             <main class="flex-1 flex items-center justify-center px-4 py-10">
-                <div class="w-full max-w-[420px] bg-white border border-[#E5E7EB] rounded-lg p-6">
+                <div class="w-full max-w-[430px] bg-white border border-[#EAE3E1] rounded-2xl p-6">
                     <div class="mb-5">
-                        <h1 class="text-lg font-semibold text-gray-900">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F7EFF0] border border-[#E5CFD1] text-[11px] font-semibold text-[#6B242B]">
+                            {move || {
+                                let t = texts(ctx.lang.get());
+                                match ctx.role_selected.get() {
+                                    Some(UserRole::Seller) => t.auth_role_pill_seller,
+                                    _ => t.auth_role_pill_buyer,
+                                }
+                            }}
+                        </span>
+                        <h1 class="mt-2.5 text-lg font-bold text-[#1D191A]">
                             {move || texts(ctx.lang.get()).auth_title}
                         </h1>
-                        <p class="mt-1 text-xs text-gray-500">
+                        <p class="mt-1 text-xs text-[#6E6567]">
                             {move || texts(ctx.lang.get()).auth_subtitle}
                         </p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-1 p-1 bg-[#F9FAFB] border border-[#E5E7EB] rounded-md mb-5">
+                    <div class="grid grid-cols-2 gap-1 p-1 bg-[#FAF8F7] border border-[#EAE3E1] rounded-xl mb-5">
                         <button
                             type="button"
                             class=move || {
                                 if !is_register.get() {
-                                    "py-1.5 text-xs font-medium rounded bg-white text-gray-900 border border-[#E5E7EB]"
+                                    "py-1.5 text-xs font-semibold rounded-lg bg-white text-[#1D191A] border border-[#EAE3E1]"
                                 } else {
-                                    "py-1.5 text-xs font-medium rounded text-gray-500 hover:text-gray-900"
+                                    "py-1.5 text-xs font-medium rounded-lg text-[#6E6567] hover:text-[#1D191A]"
                                 }
                             }
                             on:click=move |_| {
@@ -157,9 +217,9 @@ pub fn AuthView() -> impl IntoView {
                             type="button"
                             class=move || {
                                 if is_register.get() {
-                                    "py-1.5 text-xs font-medium rounded bg-white text-gray-900 border border-[#E5E7EB]"
+                                    "py-1.5 text-xs font-semibold rounded-lg bg-white text-[#1D191A] border border-[#EAE3E1]"
                                 } else {
-                                    "py-1.5 text-xs font-medium rounded text-gray-500 hover:text-gray-900"
+                                    "py-1.5 text-xs font-medium rounded-lg text-[#6E6567] hover:text-[#1D191A]"
                                 }
                             }
                             on:click=move |_| {
@@ -174,12 +234,12 @@ pub fn AuthView() -> impl IntoView {
                     <form class="space-y-4" on:submit=on_submit>
                         <Show when=move || is_register.get()>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).auth_name_label}
                                 </label>
                                 <input
                                     type="text"
-                                    class="w-full px-3 py-2 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-2 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     placeholder=move || texts(ctx.lang.get()).auth_name_placeholder
                                     prop:value=move || full_name.get()
                                     on:input=move |ev| full_name.set(event_target_value(&ev))
@@ -188,13 +248,13 @@ pub fn AuthView() -> impl IntoView {
                         </Show>
 
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                            <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                 {move || texts(ctx.lang.get()).auth_email_label}
                             </label>
                             <input
                                 type="email"
                                 required
-                                class="w-full px-3 py-2 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                class="w-full px-3 py-2 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                 placeholder=move || texts(ctx.lang.get()).auth_email_placeholder
                                 prop:value=move || email.get()
                                 on:input=move |ev| email.set(event_target_value(&ev))
@@ -202,13 +262,13 @@ pub fn AuthView() -> impl IntoView {
                         </div>
 
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                            <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                 {move || texts(ctx.lang.get()).auth_password_label}
                             </label>
                             <input
                                 type="password"
                                 required
-                                class="w-full px-3 py-2 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                class="w-full px-3 py-2 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                 placeholder=move || texts(ctx.lang.get()).auth_password_placeholder
                                 prop:value=move || password.get()
                                 on:input=move |ev| password.set(event_target_value(&ev))
@@ -217,7 +277,7 @@ pub fn AuthView() -> impl IntoView {
 
                         {move || {
                             error_msg.get().map(|err| view! {
-                                <div class="px-3 py-2 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                                <div class="px-3 py-2 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                                     {err}
                                 </div>
                             })
@@ -226,7 +286,7 @@ pub fn AuthView() -> impl IntoView {
                         <button
                             type="submit"
                             disabled=move || loading.get()
-                            class="w-full py-2 px-4 rounded-md text-sm font-medium bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-60 transition-colors"
+                            class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-[#6B242B] text-white hover:bg-[#561C22] disabled:opacity-60 transition-colors"
                         >
                             {move || {
                                 let t = texts(ctx.lang.get());
@@ -240,16 +300,6 @@ pub fn AuthView() -> impl IntoView {
                             }}
                         </button>
                     </form>
-
-                    <div class="mt-4 pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-gray-500 sm:hidden">
-                        <span>{move || texts(ctx.lang.get()).auth_ip_label}</span>
-                        <span class="font-mono tabular-nums text-gray-900">
-                            {move || {
-                                let info = ctx.current_ip.get();
-                                format!("{} ({})", info.ip, info.country_code)
-                            }}
-                        </span>
-                    </div>
                 </div>
             </main>
         </div>

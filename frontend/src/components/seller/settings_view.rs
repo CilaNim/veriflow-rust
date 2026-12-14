@@ -6,7 +6,7 @@ use crate::i18n::{texts, Lang};
 use crate::types::UserSettings;
 
 #[component]
-pub fn SettingsView() -> impl IntoView {
+pub fn SellerSettingsView() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
     let settings = create_rw_signal(Option::<UserSettings>::None);
@@ -57,7 +57,7 @@ pub fn SettingsView() -> impl IntoView {
                     settings.set(Some(updated.clone()));
                     saved_ok.set(true);
                     ctx.log_event(
-                        "settings",
+                        "seller_settings",
                         "update_settings",
                         format!(
                             "review={}, block={}, ml={:.2}, rule={:.2}",
@@ -76,42 +76,42 @@ pub fn SettingsView() -> impl IntoView {
     view! {
         <div class="max-w-5xl mx-auto space-y-6">
             <div>
-                <h1 class="text-xl font-semibold text-gray-900">
+                <h1 class="text-xl font-bold text-[#1D191A]">
                     {move || texts(ctx.lang.get()).set_title}
                 </h1>
-                <p class="mt-0.5 text-sm text-gray-500">
+                <p class="mt-0.5 text-sm text-[#6E6567]">
                     {move || texts(ctx.lang.get()).set_subtitle}
                 </p>
             </div>
 
             {move || {
                 error_msg.get().map(|err| view! {
-                    <div class="px-4 py-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                    <div class="px-4 py-2.5 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                         {err}
                     </div>
                 })
             }}
 
             <Show when=move || loading.get() && settings.get().is_none()>
-                <div class="bg-white border border-[#E5E7EB] rounded-lg p-8 text-center text-sm text-gray-500">
+                <div class="bg-white border border-[#EAE3E1] rounded-2xl p-8 text-center text-sm text-[#6E6567]">
                     {move || texts(ctx.lang.get()).loading}
                 </div>
             </Show>
 
             <Show when=move || settings.get().is_some()>
                 <form class="space-y-6" on:submit=on_save>
-                    <section class="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-4">
-                        <h2 class="text-sm font-semibold text-gray-900">
+                    <section class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-4">
+                        <h2 class="text-sm font-bold text-[#1D191A]">
                             {move || texts(ctx.lang.get()).set_thresholds_section}
                         </h2>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            <div class="p-3.5 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] space-y-2">
+                            <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] space-y-2">
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="font-medium text-gray-700">
+                                    <span class="font-medium text-[#1D191A]">
                                         {move || texts(ctx.lang.get()).set_review_threshold}
                                     </span>
-                                    <span class="font-mono tabular-nums font-semibold text-[#B45309]">
+                                    <span class="font-mono tabular-nums font-semibold text-[#B56A10]">
                                         {move || settings.with(|opt| opt.as_ref().map(|s| s.review_threshold).unwrap_or(0))}
                                     </span>
                                 </div>
@@ -119,7 +119,7 @@ pub fn SettingsView() -> impl IntoView {
                                     type="range"
                                     min="10"
                                     max="90"
-                                    class="w-full accent-gray-900"
+                                    class="w-full accent-[#6B242B]"
                                     prop:value=move || settings.with(|opt| opt.as_ref().map(|s| s.review_threshold.to_string()).unwrap_or_default())
                                     on:input=move |ev| {
                                         if let Ok(v) = event_target_value(&ev).parse::<u8>() {
@@ -134,12 +134,12 @@ pub fn SettingsView() -> impl IntoView {
                                 />
                             </div>
 
-                            <div class="p-3.5 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] space-y-2">
+                            <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] space-y-2">
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="font-medium text-gray-700">
+                                    <span class="font-medium text-[#1D191A]">
                                         {move || texts(ctx.lang.get()).set_block_threshold}
                                     </span>
-                                    <span class="font-mono tabular-nums font-semibold text-[#B91C1C]">
+                                    <span class="font-mono tabular-nums font-semibold text-[#B92D2D]">
                                         {move || settings.with(|opt| opt.as_ref().map(|s| s.block_threshold).unwrap_or(0))}
                                     </span>
                                 </div>
@@ -147,7 +147,7 @@ pub fn SettingsView() -> impl IntoView {
                                     type="range"
                                     min="20"
                                     max="99"
-                                    class="w-full accent-gray-900"
+                                    class="w-full accent-[#6B242B]"
                                     prop:value=move || settings.with(|opt| opt.as_ref().map(|s| s.block_threshold.to_string()).unwrap_or_default())
                                     on:input=move |ev| {
                                         if let Ok(v) = event_target_value(&ev).parse::<u8>() {
@@ -162,12 +162,12 @@ pub fn SettingsView() -> impl IntoView {
                                 />
                             </div>
 
-                            <div class="p-3.5 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] space-y-2">
+                            <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] space-y-2">
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="font-medium text-gray-700">
+                                    <span class="font-medium text-[#1D191A]">
                                         {move || texts(ctx.lang.get()).set_ml_weight}
                                     </span>
-                                    <span class="font-mono tabular-nums font-semibold text-gray-900">
+                                    <span class="font-mono tabular-nums font-semibold text-[#1D191A]">
                                         {move || settings.with(|opt| opt.as_ref().map(|s| format!("{:.2}", s.ml_weight)).unwrap_or_default())}
                                     </span>
                                 </div>
@@ -176,7 +176,7 @@ pub fn SettingsView() -> impl IntoView {
                                     min="0"
                                     max="1"
                                     step="0.05"
-                                    class="w-full accent-gray-900"
+                                    class="w-full accent-[#6B242B]"
                                     prop:value=move || settings.with(|opt| opt.as_ref().map(|s| format!("{:.2}", s.ml_weight)).unwrap_or_default())
                                     on:input=move |ev| {
                                         if let Ok(v) = event_target_value(&ev).parse::<f64>() {
@@ -193,12 +193,12 @@ pub fn SettingsView() -> impl IntoView {
                                 />
                             </div>
 
-                            <div class="p-3.5 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] space-y-2">
+                            <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] space-y-2">
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="font-medium text-gray-700">
+                                    <span class="font-medium text-[#1D191A]">
                                         {move || texts(ctx.lang.get()).set_rule_weight}
                                     </span>
-                                    <span class="font-mono tabular-nums font-semibold text-gray-900">
+                                    <span class="font-mono tabular-nums font-semibold text-[#1D191A]">
                                         {move || settings.with(|opt| opt.as_ref().map(|s| format!("{:.2}", s.rule_weight)).unwrap_or_default())}
                                     </span>
                                 </div>
@@ -207,7 +207,7 @@ pub fn SettingsView() -> impl IntoView {
                                     min="0"
                                     max="1"
                                     step="0.05"
-                                    class="w-full accent-gray-900"
+                                    class="w-full accent-[#6B242B]"
                                     prop:value=move || settings.with(|opt| opt.as_ref().map(|s| format!("{:.2}", s.rule_weight)).unwrap_or_default())
                                     on:input=move |ev| {
                                         if let Ok(v) = event_target_value(&ev).parse::<f64>() {
@@ -226,13 +226,13 @@ pub fn SettingsView() -> impl IntoView {
                         </div>
                     </section>
 
-                    <section class="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-                        <div class="px-5 py-3.5 border-b border-[#E5E7EB]">
-                            <h2 class="text-sm font-semibold text-gray-900">
+                    <section class="bg-white border border-[#EAE3E1] rounded-2xl overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-[#EAE3E1]">
+                            <h2 class="text-sm font-bold text-[#1D191A]">
                                 {move || texts(ctx.lang.get()).set_rules_section}
                             </h2>
                         </div>
-                        <div class="divide-y divide-[#E5E7EB]">
+                        <div class="divide-y divide-[#EAE3E1]">
                             <For
                                 each=move || {
                                     settings
@@ -257,7 +257,7 @@ pub fn SettingsView() -> impl IntoView {
                                             <div class="flex items-start gap-3">
                                                 <input
                                                     type="checkbox"
-                                                    class="mt-1 rounded border-gray-300 text-gray-900 focus:ring-0"
+                                                    class="mt-1"
                                                     prop:checked=move || {
                                                         settings.with(|opt| {
                                                             opt.as_ref()
@@ -281,7 +281,7 @@ pub fn SettingsView() -> impl IntoView {
                                                 />
                                                 <div>
                                                     <div class="flex items-center gap-2">
-                                                        <span class="text-sm font-medium text-gray-900">
+                                                        <span class="text-sm font-medium text-[#1D191A]">
                                                             {move || {
                                                                 let lang = ctx.lang.get();
                                                                 settings.with(|opt| {
@@ -292,11 +292,11 @@ pub fn SettingsView() -> impl IntoView {
                                                                 })
                                                             }}
                                                         </span>
-                                                        <span class="px-1.5 py-0.5 rounded border border-[#E5E7EB] bg-[#F9FAFB] font-mono text-[10px] text-gray-600">
+                                                        <span class="px-1.5 py-0.5 rounded border border-[#EAE3E1] bg-[#FAF8F7] font-mono text-[10px] text-[#6E6567]">
                                                             {code_badge}
                                                         </span>
                                                     </div>
-                                                    <p class="mt-0.5 text-xs text-gray-500">
+                                                    <p class="mt-0.5 text-xs text-[#6E6567]">
                                                         {move || {
                                                             let lang = ctx.lang.get();
                                                             settings.with(|opt| {
@@ -311,7 +311,7 @@ pub fn SettingsView() -> impl IntoView {
                                             </div>
 
                                             <div class="flex items-center gap-2 shrink-0">
-                                                <label class="text-xs text-gray-500">
+                                                <label class="text-xs text-[#6E6567]">
                                                     {move || texts(ctx.lang.get()).set_rule_weight_label}
                                                 </label>
                                                 <input
@@ -319,7 +319,7 @@ pub fn SettingsView() -> impl IntoView {
                                                     min="0"
                                                     max="100"
                                                     step="1"
-                                                    class="w-20 px-2.5 py-1 text-xs font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                                    class="w-20 px-2.5 py-1 text-xs font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                                     prop:value=move || {
                                                         settings.with(|opt| {
                                                             opt.as_ref()
@@ -354,7 +354,7 @@ pub fn SettingsView() -> impl IntoView {
                         <div>
                             {move || {
                                 saved_ok.get().then(|| view! {
-                                    <span class="inline-block px-3 py-1.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#15803D]">
+                                    <span class="inline-block px-3 py-1.5 rounded-xl bg-[#EDF7F0] border border-[#C6E6CF] text-xs text-[#216E39]">
                                         {texts(ctx.lang.get()).set_saved}
                                     </span>
                                 })
@@ -364,7 +364,7 @@ pub fn SettingsView() -> impl IntoView {
                         <button
                             type="submit"
                             disabled=move || saving.get()
-                            class="px-5 py-2 rounded-md bg-gray-900 hover:bg-gray-800 text-sm font-medium text-white disabled:opacity-60 transition-colors"
+                            class="px-5 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 transition-colors"
                         >
                             {move || {
                                 let cur_t = texts(ctx.lang.get());

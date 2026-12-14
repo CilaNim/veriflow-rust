@@ -96,22 +96,20 @@ pub fn ActivityView() -> impl IntoView {
             let res = api::delete_activity(&token).await;
             clearing.set(false);
             match res {
-                Ok(_) => {
-                    local_reload.update(|v| *v = v.wrapping_add(1));
-                }
+                Ok(_) => local_reload.update(|v| *v = v.wrapping_add(1)),
                 Err(err) => error_msg.set(Some(err)),
             }
         });
     };
 
     view! {
-        <div class="max-w-7xl mx-auto space-y-6">
+        <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-xl font-semibold text-gray-900">
+                    <h1 class="text-xl font-bold text-[#1D191A]">
                         {move || texts(ctx.lang.get()).act_title}
                     </h1>
-                    <p class="mt-0.5 text-sm text-gray-500">
+                    <p class="mt-0.5 text-sm text-[#6E6567]">
                         {move || texts(ctx.lang.get()).act_subtitle}
                     </p>
                 </div>
@@ -120,7 +118,7 @@ pub fn ActivityView() -> impl IntoView {
                     <button
                         type="button"
                         disabled=move || report.get().is_none()
-                        class="px-3 py-1.5 rounded-md bg-gray-900 hover:bg-gray-800 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+                        class="px-4 py-2 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-50 transition-colors"
                         on:click=on_download_csv
                     >
                         {move || texts(ctx.lang.get()).act_download_csv}
@@ -128,7 +126,7 @@ pub fn ActivityView() -> impl IntoView {
                     <button
                         type="button"
                         disabled=move || clearing.get()
-                        class="px-3 py-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-medium text-[#B91C1C] disabled:opacity-50 transition-colors"
+                        class="px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#B92D2D] disabled:opacity-50 transition-colors"
                         on:click=on_clear
                     >
                         {move || {
@@ -140,14 +138,14 @@ pub fn ActivityView() -> impl IntoView {
             </div>
 
             <Show when=move || ctx.consent.get() != SessionConsent::Enabled>
-                <div class="px-4 py-3 rounded-md border border-[#FDE68A] bg-[#FFFBEB] text-xs text-[#B45309]">
+                <div class="px-4 py-3 rounded-xl border border-[#F3D9AD] bg-[#FDF5E7] text-xs text-[#B56A10]">
                     {move || texts(ctx.lang.get()).act_disabled_banner}
                 </div>
             </Show>
 
             {move || {
                 error_msg.get().map(|err| view! {
-                    <div class="px-4 py-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                    <div class="px-4 py-2.5 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                         {err}
                     </div>
                 })
@@ -159,7 +157,7 @@ pub fn ActivityView() -> impl IntoView {
 
                 if loading.get() && report.get().is_none() {
                     return view! {
-                        <div class="bg-white border border-[#E5E7EB] rounded-lg p-8 text-center text-sm text-gray-500">
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-8 text-center text-sm text-[#6E6567]">
                             {t.loading}
                         </div>
                     }.into_view();
@@ -175,12 +173,12 @@ pub fn ActivityView() -> impl IntoView {
                 view! {
                     <div class="space-y-6">
                         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                            <div class="lg:col-span-8 bg-white border border-[#E5E7EB] rounded-lg p-5">
+                            <div class="lg:col-span-8 bg-white border border-[#EAE3E1] rounded-2xl p-5">
                                 <div class="flex items-center justify-between mb-4">
-                                    <h2 class="text-sm font-semibold text-gray-900">
+                                    <h2 class="text-sm font-bold text-[#1D191A]">
                                         {t.act_module_stats}
                                     </h2>
-                                    <span class="font-mono tabular-nums text-xs text-gray-500">
+                                    <span class="font-mono tabular-nums text-xs text-[#6E6567]">
                                         {if lang == Lang::Ru {
                                             format!("Всего: {}", rep.total_events)
                                         } else {
@@ -191,7 +189,7 @@ pub fn ActivityView() -> impl IntoView {
 
                                 {if rep.module_stats.is_empty() {
                                     view! {
-                                        <div class="text-xs text-gray-500 py-4">{t.act_empty}</div>
+                                        <div class="text-xs text-[#6E6567] py-4">{t.act_empty}</div>
                                     }.into_view()
                                 } else {
                                     view! {
@@ -204,15 +202,15 @@ pub fn ActivityView() -> impl IntoView {
                                                     view! {
                                                         <div>
                                                             <div class="flex items-center justify-between text-xs mb-1">
-                                                                <span class="font-medium text-gray-800">
+                                                                <span class="font-medium text-[#1D191A]">
                                                                     {module_label(lang, &stat.module)}
                                                                 </span>
-                                                                <span class="font-mono tabular-nums text-gray-600">
+                                                                <span class="font-mono tabular-nums text-[#6E6567]">
                                                                     {format!("{} ({:.1}%)", stat.count, pct)}
                                                                 </span>
                                                             </div>
-                                                            <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                                                                <div class="h-full bg-gray-900 rounded-full" style=bar_style></div>
+                                                            <div class="w-full h-2 bg-[#FAF8F7] rounded-full overflow-hidden border border-[#EAE3E1]">
+                                                                <div class="h-full bg-[#6B242B] rounded-full" style=bar_style></div>
                                                             </div>
                                                         </div>
                                                     }
@@ -223,13 +221,13 @@ pub fn ActivityView() -> impl IntoView {
                                 }}
                             </div>
 
-                            <div class="lg:col-span-4 bg-white border border-[#E5E7EB] rounded-lg p-5">
-                                <h2 class="text-sm font-semibold text-gray-900 mb-4">
+                            <div class="lg:col-span-4 bg-white border border-[#EAE3E1] rounded-2xl p-5">
+                                <h2 class="text-sm font-bold text-[#1D191A] mb-4">
                                     {t.act_known_ips}
                                 </h2>
                                 {if rep.known_ips.is_empty() {
                                     view! {
-                                        <div class="text-xs text-gray-500">{t.na}</div>
+                                        <div class="text-xs text-[#6E6567]">{t.na}</div>
                                     }.into_view()
                                 } else {
                                     view! {
@@ -237,7 +235,7 @@ pub fn ActivityView() -> impl IntoView {
                                             {rep.known_ips
                                                 .iter()
                                                 .map(|ip| view! {
-                                                    <span class="px-2.5 py-1 rounded border border-[#E5E7EB] bg-[#F9FAFB] font-mono tabular-nums text-xs text-gray-800">
+                                                    <span class="px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] font-mono tabular-nums text-xs text-[#1D191A]">
                                                         {ip.clone()}
                                                     </span>
                                                 })
@@ -248,16 +246,16 @@ pub fn ActivityView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-                            <div class="px-5 py-3.5 border-b border-[#E5E7EB]">
-                                <h2 class="text-sm font-semibold text-gray-900">
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl overflow-hidden">
+                            <div class="px-5 py-3.5 border-b border-[#EAE3E1]">
+                                <h2 class="text-sm font-bold text-[#1D191A]">
                                     {t.act_log_table}
                                 </h2>
                             </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
-                                        <tr class="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                                        <tr class="bg-[#FAF8F7] border-b border-[#EAE3E1] text-[11px] font-semibold text-[#6E6567] uppercase tracking-wider">
                                             <th class="py-2.5 px-4">{t.act_col_time}</th>
                                             <th class="py-2.5 px-4">{t.act_col_module}</th>
                                             <th class="py-2.5 px-4">{t.act_col_action}</th>
@@ -265,11 +263,11 @@ pub fn ActivityView() -> impl IntoView {
                                             <th class="py-2.5 px-4">{t.act_col_details}</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-[#E5E7EB] text-xs">
+                                    <tbody class="divide-y divide-[#EAE3E1] text-xs">
                                         {if rep.logs.is_empty() {
                                             view! {
                                                 <tr>
-                                                    <td colspan="5" class="py-8 px-4 text-center text-gray-500">
+                                                    <td colspan="5" class="py-8 px-4 text-center text-[#6E6567]">
                                                         {t.act_empty}
                                                     </td>
                                                 </tr>
@@ -279,20 +277,20 @@ pub fn ActivityView() -> impl IntoView {
                                                 .into_iter()
                                                 .map(|log| {
                                                     view! {
-                                                        <tr class="hover:bg-[#F9FAFB]">
-                                                            <td class="py-2.5 px-4 font-mono tabular-nums text-gray-500 whitespace-nowrap">
+                                                        <tr class="hover:bg-[#FAF8F7]">
+                                                            <td class="py-2.5 px-4 font-mono tabular-nums text-[#6E6567] whitespace-nowrap">
                                                                 {format_short_time(&log.created_at)}
                                                             </td>
-                                                            <td class="py-2.5 px-4 font-medium text-gray-900 whitespace-nowrap">
+                                                            <td class="py-2.5 px-4 font-medium text-[#1D191A] whitespace-nowrap">
                                                                 {module_label(lang, &log.module)}
                                                             </td>
-                                                            <td class="py-2.5 px-4 font-mono text-gray-700 whitespace-nowrap">
+                                                            <td class="py-2.5 px-4 font-mono text-[#1D191A] whitespace-nowrap">
                                                                 {log.action}
                                                             </td>
-                                                            <td class="py-2.5 px-4 font-mono tabular-nums text-gray-700 whitespace-nowrap">
+                                                            <td class="py-2.5 px-4 font-mono tabular-nums text-[#1D191A] whitespace-nowrap">
                                                                 {format!("{} ({})", log.ip_address, log.ip_country)}
                                                             </td>
-                                                            <td class="py-2.5 px-4 text-gray-600">
+                                                            <td class="py-2.5 px-4 text-[#6E6567]">
                                                                 {log.details}
                                                             </td>
                                                         </tr>

@@ -7,7 +7,7 @@ use crate::i18n::{category_label, texts, Lang};
 use crate::types::{AnalyzeTransactionRequest, TransactionRecord};
 
 #[component]
-pub fn SimulatorView() -> impl IntoView {
+pub fn SellerSimulatorView() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
     let amount = create_rw_signal("129.90".to_string());
@@ -103,14 +103,18 @@ pub fn SimulatorView() -> impl IntoView {
             }
             _ => {}
         }
-        ctx.log_event("simulator", "select_preset", format!("Preset: {preset}"));
+        ctx.log_event("seller_simulator", "select_preset", format!("Preset: {preset}"));
     };
 
     let on_use_my_ip = move |_| {
         let info = ctx.current_ip.get_untracked();
         ip_address.set(info.ip.clone());
         ip_country.set(info.country_code.clone());
-        ctx.log_event("simulator", "use_my_ip", format!("{} ({})", info.ip, info.country_code));
+        ctx.log_event(
+            "seller_simulator",
+            "use_my_ip",
+            format!("{} ({})", info.ip, info.country_code),
+        );
     };
 
     let on_submit = move |ev: ev::SubmitEvent| {
@@ -132,23 +136,6 @@ pub fn SimulatorView() -> impl IntoView {
             return;
         }
 
-        let parsed_age = account_age_days
-            .get_untracked()
-            .trim()
-            .parse::<i32>()
-            .unwrap_or(0);
-        let parsed_hour = transaction_hour
-            .get_untracked()
-            .trim()
-            .parse::<u8>()
-            .ok()
-            .map(|h| h.min(23));
-        let parsed_velocity = simulated_velocity
-            .get_untracked()
-            .trim()
-            .parse::<u32>()
-            .ok();
-
         let req = AnalyzeTransactionRequest {
             amount: parsed_amount,
             currency: currency.get_untracked().trim().to_uppercase(),
@@ -160,11 +147,16 @@ pub fn SimulatorView() -> impl IntoView {
             device_id: device_id.get_untracked().trim().to_string(),
             is_new_device: is_new_device.get_untracked(),
             user_email: email.get_untracked().trim().to_string(),
-            account_age_days: parsed_age,
+            account_age_days: account_age_days.get_untracked().trim().parse::<i32>().unwrap_or(0),
             merchant_category: category.get_untracked(),
             merchant_name: merchant_name.get_untracked().trim().to_string(),
-            transaction_hour: parsed_hour,
-            simulated_velocity_10m: parsed_velocity,
+            transaction_hour: transaction_hour
+                .get_untracked()
+                .trim()
+                .parse::<u8>()
+                .ok()
+                .map(|h| h.min(23)),
+            simulated_velocity_10m: simulated_velocity.get_untracked().trim().parse::<u32>().ok(),
         };
 
         submitting.set(true);
@@ -177,16 +169,14 @@ pub fn SimulatorView() -> impl IntoView {
             match res {
                 Ok(tx) => {
                     ctx.log_event(
-                        "simulator",
+                        "seller_simulator",
                         "analyze_transaction",
                         format!("Scored {} -> {} ({:.1})", tx.id, tx.final_status, tx.risk_score),
                     );
                     result.set(Some(tx));
                     ctx.trigger_refresh();
                 }
-                Err(err) => {
-                    error_msg.set(Some(err));
-                }
+                Err(err) => error_msg.set(Some(err)),
             }
         });
     };
@@ -204,47 +194,47 @@ pub fn SimulatorView() -> impl IntoView {
     let currencies = ["USD", "EUR", "GBP", "KZT", "RUB", "KGS"];
 
     view! {
-        <div class="max-w-7xl mx-auto space-y-6">
+        <div class="space-y-6">
             <div>
-                <h1 class="text-xl font-semibold text-gray-900">
+                <h1 class="text-xl font-bold text-[#1D191A]">
                     {move || texts(ctx.lang.get()).sim_title}
                 </h1>
-                <p class="mt-0.5 text-sm text-gray-500">
+                <p class="mt-0.5 text-sm text-[#6E6567]">
                     {move || texts(ctx.lang.get()).sim_subtitle}
                 </p>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div class="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-5">
+                <div class="lg:col-span-7 bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-5">
                     <div>
-                        <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                        <div class="text-xs font-semibold text-[#6E6567] uppercase tracking-wide mb-2">
                             {move || texts(ctx.lang.get()).sim_presets_label}
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <button
                                 type="button"
-                                class="text-left px-3 py-2 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-gray-100 text-xs font-medium text-gray-800 transition-colors"
+                                class="text-left px-3 py-2 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs font-medium text-[#1D191A] transition-colors"
                                 on:click=move |_| apply_preset("legit")
                             >
                                 {move || texts(ctx.lang.get()).sim_preset_legit}
                             </button>
                             <button
                                 type="button"
-                                class="text-left px-3 py-2 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-gray-100 text-xs font-medium text-gray-800 transition-colors"
+                                class="text-left px-3 py-2 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs font-medium text-[#1D191A] transition-colors"
                                 on:click=move |_| apply_preset("geo")
                             >
                                 {move || texts(ctx.lang.get()).sim_preset_geo}
                             </button>
                             <button
                                 type="button"
-                                class="text-left px-3 py-2 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-gray-100 text-xs font-medium text-gray-800 transition-colors"
+                                class="text-left px-3 py-2 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs font-medium text-[#1D191A] transition-colors"
                                 on:click=move |_| apply_preset("velocity")
                             >
                                 {move || texts(ctx.lang.get()).sim_preset_velocity}
                             </button>
                             <button
                                 type="button"
-                                class="text-left px-3 py-2 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-gray-100 text-xs font-medium text-gray-800 transition-colors"
+                                class="text-left px-3 py-2 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs font-medium text-[#1D191A] transition-colors"
                                 on:click=move |_| apply_preset("crypto")
                             >
                                 {move || texts(ctx.lang.get()).sim_preset_crypto}
@@ -252,10 +242,10 @@ pub fn SimulatorView() -> impl IntoView {
                         </div>
                     </div>
 
-                    <form class="space-y-4 border-t border-[#E5E7EB] pt-4" on:submit=on_submit>
+                    <form class="space-y-4 border-t border-[#EAE3E1] pt-4" on:submit=on_submit>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_amount}
                                 </label>
                                 <input
@@ -263,18 +253,17 @@ pub fn SimulatorView() -> impl IntoView {
                                     step="0.01"
                                     min="0.01"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || amount.get()
                                     on:input=move |ev| amount.set(event_target_value(&ev))
                                 />
                             </div>
-
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_currency}
                                 </label>
                                 <select
-                                    class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || currency.get()
                                     on:change=move |ev| currency.set(event_target_value(&ev))
                                 >
@@ -284,13 +273,12 @@ pub fn SimulatorView() -> impl IntoView {
                                         .collect_view()}
                                 </select>
                             </div>
-
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_category}
                                 </label>
                                 <select
-                                    class="w-full px-3 py-1.5 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || category.get()
                                     on:change=move |ev| category.set(event_target_value(&ev))
                                 >
@@ -310,25 +298,25 @@ pub fn SimulatorView() -> impl IntoView {
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_email}
                                 </label>
                                 <input
                                     type="email"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || email.get()
                                     on:input=move |ev| email.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_device_id}
                                 </label>
                                 <input
                                     type="text"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || device_id.get()
                                     on:input=move |ev| device_id.set(event_target_value(&ev))
                                 />
@@ -337,40 +325,40 @@ pub fn SimulatorView() -> impl IntoView {
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_card_bin}
                                 </label>
                                 <input
                                     type="text"
                                     maxlength="6"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || card_bin.get()
                                     on:input=move |ev| card_bin.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_card_last4}
                                 </label>
                                 <input
                                     type="text"
                                     maxlength="4"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || card_last4.get()
                                     on:input=move |ev| card_last4.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_card_country}
                                 </label>
                                 <input
                                     type="text"
                                     maxlength="4"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || card_country.get()
                                     on:input=move |ev| card_country.set(event_target_value(&ev))
                                 />
@@ -379,26 +367,26 @@ pub fn SimulatorView() -> impl IntoView {
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_ip_address}
                                 </label>
                                 <input
                                     type="text"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || ip_address.get()
                                     on:input=move |ev| ip_address.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_ip_country}
                                 </label>
                                 <input
                                     type="text"
                                     maxlength="8"
                                     required
-                                    class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || ip_country.get()
                                     on:input=move |ev| ip_country.set(event_target_value(&ev))
                                 />
@@ -406,7 +394,7 @@ pub fn SimulatorView() -> impl IntoView {
                             <div>
                                 <button
                                     type="button"
-                                    class="w-full py-1.5 px-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-gray-100 text-xs font-medium text-gray-800 transition-colors"
+                                    class="w-full py-1.5 px-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs font-medium text-[#1D191A] transition-colors"
                                     on:click=on_use_my_ip
                                 >
                                     {move || texts(ctx.lang.get()).sim_use_my_ip}
@@ -416,49 +404,48 @@ pub fn SimulatorView() -> impl IntoView {
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_account_age}
                                 </label>
                                 <input
                                     type="number"
                                     min="0"
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || account_age_days.get()
                                     on:input=move |ev| account_age_days.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).sim_hour}
                                 </label>
                                 <input
                                     type="number"
                                     min="0"
                                     max="23"
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || transaction_hour.get()
                                     on:input=move |ev| transaction_hour.set(event_target_value(&ev))
                                 />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <label class="block text-xs font-medium text-[#1D191A] mb-1">
                                     {move || texts(ctx.lang.get()).drawer_velocity}
                                 </label>
                                 <input
                                     type="number"
                                     min="0"
                                     max="50"
-                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:border-gray-900"
+                                    class="w-full px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     prop:value=move || simulated_velocity.get()
                                     on:input=move |ev| simulated_velocity.set(event_target_value(&ev))
                                 />
                             </div>
                         </div>
 
-                        <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-[#1D191A] cursor-pointer">
                             <input
                                 type="checkbox"
-                                class="rounded border-gray-300 text-gray-900 focus:ring-0"
                                 prop:checked=move || is_new_device.get()
                                 on:change=move |ev| is_new_device.set(event_target_checked(&ev))
                             />
@@ -467,7 +454,7 @@ pub fn SimulatorView() -> impl IntoView {
 
                         {move || {
                             error_msg.get().map(|err| view! {
-                                <div class="px-3 py-2 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                                <div class="px-3 py-2 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs text-[#B92D2D]">
                                     {err}
                                 </div>
                             })
@@ -476,7 +463,7 @@ pub fn SimulatorView() -> impl IntoView {
                         <button
                             type="submit"
                             disabled=move || submitting.get()
-                            class="w-full py-2 px-4 rounded-md bg-gray-900 hover:bg-gray-800 text-sm font-medium text-white disabled:opacity-60 transition-colors"
+                            class="w-full py-2.5 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 transition-colors"
                         >
                             {move || {
                                 let t = texts(ctx.lang.get());
@@ -486,8 +473,8 @@ pub fn SimulatorView() -> impl IntoView {
                     </form>
                 </div>
 
-                <div class="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-4">
-                    <h2 class="text-sm font-semibold text-gray-900">
+                <div class="lg:col-span-5 bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-4">
+                    <h2 class="text-sm font-bold text-[#1D191A]">
                         {move || texts(ctx.lang.get()).sim_result_title}
                     </h2>
 
@@ -496,7 +483,7 @@ pub fn SimulatorView() -> impl IntoView {
                         let t = texts(lang);
                         let Some(tx) = result.get() else {
                             return view! {
-                                <div class="py-12 px-4 text-center border border-dashed border-[#E5E7EB] rounded-md bg-[#F9FAFB] text-xs text-gray-500">
+                                <div class="py-12 px-4 text-center border border-dashed border-[#EAE3E1] rounded-xl bg-[#FAF8F7] text-xs text-[#6E6567]">
                                     {t.sim_result_empty}
                                 </div>
                             }.into_view();
@@ -511,14 +498,14 @@ pub fn SimulatorView() -> impl IntoView {
 
                         view! {
                             <div class="space-y-4">
-                                <div class="p-4 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between gap-3">
+                                <div class="p-4 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] flex items-center justify-between gap-3">
                                     <div>
-                                        <div class="font-mono tabular-nums text-xs text-gray-500">
+                                        <div class="font-mono tabular-nums text-xs text-[#6E6567]">
                                             {tx.id.clone()}
                                         </div>
                                         <div class="mt-1 flex items-center gap-2">
                                             <StatusBadge status=tx.final_status.clone() />
-                                            <span class="font-mono tabular-nums text-xs text-gray-600">
+                                            <span class="font-mono tabular-nums text-xs text-[#6E6567]">
                                                 {format!("{:.2} {}", tx.amount, tx.currency)}
                                             </span>
                                         </div>
@@ -527,39 +514,39 @@ pub fn SimulatorView() -> impl IntoView {
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-3">
-                                    <div class="p-3 rounded-md border border-[#E5E7EB]">
-                                        <div class="text-[11px] text-gray-500">{t.drawer_ml_score}</div>
-                                        <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                    <div class="p-3 rounded-xl border border-[#EAE3E1]">
+                                        <div class="text-[11px] text-[#6E6567]">{t.drawer_ml_score}</div>
+                                        <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                             {format!("{:.1}", tx.ml_score)}
                                         </div>
                                     </div>
-                                    <div class="p-3 rounded-md border border-[#E5E7EB]">
-                                        <div class="text-[11px] text-gray-500">{t.drawer_rule_score}</div>
-                                        <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                    <div class="p-3 rounded-xl border border-[#EAE3E1]">
+                                        <div class="text-[11px] text-[#6E6567]">{t.drawer_rule_score}</div>
+                                        <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                             {format!("{:.1}", tx.rule_score)}
                                         </div>
                                     </div>
-                                    <div class="p-3 rounded-md border border-[#E5E7EB]">
-                                        <div class="text-[11px] text-gray-500">{t.drawer_final_score}</div>
-                                        <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                    <div class="p-3 rounded-xl border border-[#EAE3E1]">
+                                        <div class="text-[11px] text-[#6E6567]">{t.drawer_final_score}</div>
+                                        <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                             {format!("{:.1}", tx.risk_score)}
                                         </div>
                                     </div>
-                                    <div class="p-3 rounded-md border border-[#E5E7EB]">
-                                        <div class="text-[11px] text-gray-500">{t.drawer_latency}</div>
-                                        <div class="mt-1 font-mono tabular-nums text-base font-semibold text-gray-900">
+                                    <div class="p-3 rounded-xl border border-[#EAE3E1]">
+                                        <div class="text-[11px] text-[#6E6567]">{t.drawer_latency}</div>
+                                        <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
                                             {format!("{:.2} ms", tx.latency_ms)}
                                         </div>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div class="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-2">
+                                    <div class="text-xs font-bold text-[#1D191A] uppercase tracking-wide mb-2">
                                         {t.drawer_reasons_title}
                                     </div>
                                     {if sorted_reasons.is_empty() {
                                         view! {
-                                            <div class="p-3 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-gray-500">
+                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs text-[#6E6567]">
                                                 {t.drawer_no_reasons}
                                             </div>
                                         }.into_view()
@@ -572,24 +559,24 @@ pub fn SimulatorView() -> impl IntoView {
                                                         let title = if lang == Lang::Ru { r.title_ru } else { r.title_en };
                                                         let desc = if lang == Lang::Ru { r.description_ru } else { r.description_en };
                                                         let badge_cls = if r.source.to_uppercase() == "ML" {
-                                                            "px-1.5 py-0.5 rounded bg-gray-900 text-white font-mono text-[10px] font-semibold"
+                                                            "px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold"
                                                         } else {
-                                                            "px-1.5 py-0.5 rounded bg-[#F9FAFB] text-gray-700 border border-[#E5E7EB] font-mono text-[10px] font-semibold"
+                                                            "px-1.5 py-0.5 rounded bg-[#FAF8F7] text-[#6E6567] border border-[#EAE3E1] font-mono text-[10px] font-semibold"
                                                         };
                                                         view! {
-                                                            <div class="p-3 rounded-md border border-[#E5E7EB] bg-white">
+                                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-white">
                                                                 <div class="flex items-center justify-between gap-2">
                                                                     <div class="flex items-center gap-2 min-w-0">
                                                                         <span class=badge_cls>{r.source}</span>
-                                                                        <span class="text-xs font-semibold text-gray-900 truncate">
+                                                                        <span class="text-xs font-semibold text-[#1D191A] truncate">
                                                                             {title}
                                                                         </span>
                                                                     </div>
-                                                                    <span class="font-mono tabular-nums text-xs font-semibold text-gray-900 shrink-0">
+                                                                    <span class="font-mono tabular-nums text-xs font-semibold text-[#1D191A] shrink-0">
                                                                         {format!("+{:.1}", r.impact)}
                                                                     </span>
                                                                 </div>
-                                                                <p class="mt-1 text-xs text-gray-600 leading-relaxed">
+                                                                <p class="mt-1 text-xs text-[#6E6567] leading-relaxed">
                                                                     {desc}
                                                                 </p>
                                                             </div>

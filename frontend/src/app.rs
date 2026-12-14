@@ -1,33 +1,70 @@
-use gloo_storage::{LocalStorage, Storage};
+use gloo_storage::{LocalStorage, SessionStorage, Storage};
 use leptos::*;
 use uuid::Uuid;
 
 use crate::api;
 use crate::components::{
-    ActivityView, AuthView, ConsentModal, DashboardView, SettingsView, Sidebar, SimulatorView,
-    TransactionDrawer,
+    ActivityView, AuthView, BuyerBlogView, BuyerHistoryView, BuyerHomeView, BuyerResultView,
+    ConsentModal, IpVerifyView, Navbar, RoleGatewayView, SecurityView, SellerDashboardView,
+    SellerSettingsView, SellerSimulatorView, TransactionDrawer,
 };
 use crate::i18n::Lang;
-use crate::types::{AuthResponse, CreateActivityRequest, NetworkIpResponse, TransactionRecord};
+use crate::types::{
+    AuthResponse, BuyerCheckRecord, CreateActivityRequest, NetworkIpResponse, TransactionRecord,
+    UpdateRoleRequest,
+};
 
 const STORAGE_LANG_KEY: &str = "veriflow_lang";
 const STORAGE_SESSION_KEY: &str = "veriflow_session";
+const STORAGE_VISIT_ROLE_KEY: &str = "veriflow_visit_role";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UserRole {
+    Buyer,
+    Seller,
+}
+
+impl UserRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UserRole::Buyer => "buyer",
+            UserRole::Seller => "seller",
+        }
+    }
+
+    pub fn from_str(raw: &str) -> Self {
+        match raw.trim().to_lowercase().as_str() {
+            "seller" => UserRole::Seller,
+            _ => UserRole::Buyer,
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AppPage {
-    Dashboard,
-    Simulator,
+    BuyerHome,
+    BuyerResult,
+    BuyerHistory,
+    BuyerBlog,
+    SellerDashboard,
+    SellerSimulator,
+    SellerSettings,
     Activity,
-    Settings,
+    Security,
 }
 
 impl AppPage {
     pub fn as_module_key(self) -> &'static str {
         match self {
-            AppPage::Dashboard => "dashboard",
-            AppPage::Simulator => "simulator",
+            AppPage::BuyerHome => "buyer_home",
+            AppPage::BuyerResult => "buyer_result",
+            AppPage::BuyerHistory => "buyer_history",
+            AppPage::BuyerBlog => "buyer_blog",
+            AppPage::SellerDashboard => "seller_dashboard",
+            AppPage::SellerSimulator => "seller_simulator",
+            AppPage::SellerSettings => "seller_settings",
             AppPage::Activity => "activity",
-            AppPage::Settings => "settings",
+            AppPage::Security => "security",
         }
     }
 }
@@ -39,14 +76,27 @@ pub enum SessionConsent {
     Disabled,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct PendingIpChallenge {
+    pub challenge_id: String,
+    pub masked_email: String,
+    pub detected_ip: String,
+    pub detected_country: String,
+    pub demo_hint_code: Option<String>,
+    pub email: String,
+}
+
 #[derive(Clone, Copy)]
 pub struct AppContext {
     pub lang: RwSignal<Lang>,
+    pub role_selected: RwSignal<Option<UserRole>>,
     pub session: RwSignal<Option<AuthResponse>>,
+    pub pending_ip_challenge: RwSignal<Option<PendingIpChallenge>>,
     pub active_page: RwSignal<AppPage>,
     pub consent: RwSignal<SessionConsent>,
     pub session_id: RwSignal<String>,
     pub current_ip: RwSignal<NetworkIpResponse>,
+    pub selected_buyer_check: RwSignal<Option<BuyerCheckRecord>>,
     pub selected_tx: RwSignal<Option<TransactionRecord>>,
     pub refresh_tick: RwSignal<u64>,
 }
@@ -61,17 +111,58 @@ impl AppContext {
         let _ = LocalStorage::set(STORAGE_LANG_KEY, code);
     }
 
+    pub fn select_role(&self, role: UserRole) {
+        self.role_selected.set(Some(role));
+        let role_str = role.as_str();
+        let _ = SessionStorage::set(STORAGE_VISIT_ROLE_KEY, role_str);
+        self.active_page.set(match role {
+            UserRole::Buyer => AppPage::BuyerHome,
+            UserRole::Seller => AppPage::SellerDashboard,
+        });
+        self.selected_tx.set(None);
+
+        if let Some(mut auth) = self.session.get_untracked() {
+            auth.user.preferred_role = role_str.to_string();
+            let _ = LocalStorage::set(STORAGE_SESSION_KEY, &auth);
+            self.session.set(Some(auth.clone()));
+            let token = auth.id_token;
+            let req = UpdateRoleRequest {
+                preferred_role: role_str.to_string(),
+            };
+            spawn_local(async move {
+                let _ = api::update_role(&token, &req).await;
+            });
+            self.log_event(
+                role_str,
+                "switch_role",
+                format!("Switched active role to {role_str}"),
+            );
+        }
+    }
+
+    pub fn clear_role(&self) {
+        SessionStorage::delete(STORAGE_VISIT_ROLE_KEY);
+        self.role_selected.set(None);
+        self.selected_tx.set(None);
+    }
+
     pub fn set_session(&self, auth: Option<AuthResponse>) {
         match &auth {
             Some(resp) => {
                 let _ = LocalStorage::set(STORAGE_SESSION_KEY, resp);
+                self.pending_ip_challenge.set(None);
             }
             None => {
                 LocalStorage::delete(STORAGE_SESSION_KEY);
                 self.selected_tx.set(None);
+                self.selected_buyer_check.set(None);
             }
         }
         self.session.set(auth);
+    }
+
+    pub fn set_pending_challenge(&self, challenge: Option<PendingIpChallenge>) {
+        self.pending_ip_challenge.set(challenge);
     }
 
     pub fn set_consent(&self, consent: SessionConsent) {
@@ -116,9 +207,15 @@ impl AppContext {
     pub fn logout(&self) {
         LocalStorage::delete(STORAGE_SESSION_KEY);
         self.session.set(None);
+        self.pending_ip_challenge.set(None);
         self.selected_tx.set(None);
+        self.selected_buyer_check.set(None);
         self.consent.set(SessionConsent::Unset);
-        self.active_page.set(AppPage::Dashboard);
+        let default_page = match self.role_selected.get_untracked() {
+            Some(UserRole::Seller) => AppPage::SellerDashboard,
+            _ => AppPage::BuyerHome,
+        };
+        self.active_page.set(default_page);
         self.session_id.set(Uuid::new_v4().to_string());
     }
 }
@@ -130,19 +227,36 @@ fn load_initial_lang() -> Lang {
     }
 }
 
+fn load_initial_visit_role() -> Option<UserRole> {
+    match SessionStorage::get::<String>(STORAGE_VISIT_ROLE_KEY).as_deref() {
+        Ok("buyer") => Some(UserRole::Buyer),
+        Ok("seller") => Some(UserRole::Seller),
+        _ => None,
+    }
+}
+
 fn load_initial_session() -> Option<AuthResponse> {
     LocalStorage::get::<AuthResponse>(STORAGE_SESSION_KEY).ok()
 }
 
 #[component]
 pub fn App() -> impl IntoView {
+    let initial_role = load_initial_visit_role();
+    let initial_page = match initial_role {
+        Some(UserRole::Seller) => AppPage::SellerDashboard,
+        _ => AppPage::BuyerHome,
+    };
+
     let ctx = AppContext {
         lang: create_rw_signal(load_initial_lang()),
+        role_selected: create_rw_signal(initial_role),
         session: create_rw_signal(load_initial_session()),
-        active_page: create_rw_signal(AppPage::Dashboard),
+        pending_ip_challenge: create_rw_signal(None),
+        active_page: create_rw_signal(initial_page),
         consent: create_rw_signal(SessionConsent::Unset),
         session_id: create_rw_signal(Uuid::new_v4().to_string()),
         current_ip: create_rw_signal(NetworkIpResponse::default()),
+        selected_buyer_check: create_rw_signal(None),
         selected_tx: create_rw_signal(None),
         refresh_tick: create_rw_signal(0),
     };
@@ -159,39 +273,63 @@ pub fn App() -> impl IntoView {
     });
 
     create_effect(move |_| {
-        if let Some(auth) = ctx.session.get_untracked() {
+        if let Some(mut auth) = ctx.session.get_untracked() {
             let token = auth.id_token.clone();
             spawn_local(async move {
-                if api::get_me(&token).await.is_err() {
-                    ctx.logout();
+                match api::get_me(&token).await {
+                    Ok(fresh_profile) => {
+                        auth.user = fresh_profile;
+                        let _ = LocalStorage::set(STORAGE_SESSION_KEY, &auth);
+                        ctx.session.set(Some(auth));
+                    }
+                    Err(_) => {
+                        ctx.logout();
+                    }
                 }
             });
         }
     });
 
     view! {
-        <div class="min-h-screen bg-[#F9FAFB] text-gray-900">
+        <div class="min-h-screen bg-[#FAF8F7] text-[#1D191A]">
             <Show
-                when=move || ctx.session.get().is_some()
-                fallback=move || view! { <AuthView /> }
+                when=move || ctx.role_selected.get().is_some()
+                fallback=move || view! { <RoleGatewayView /> }
             >
-                <div class="flex min-h-screen">
-                    <Sidebar />
-                    <main class="flex-1 min-w-0 p-6 lg:p-8 overflow-y-auto">
-                        {move || match ctx.active_page.get() {
-                            AppPage::Dashboard => view! { <DashboardView /> }.into_view(),
-                            AppPage::Simulator => view! { <SimulatorView /> }.into_view(),
-                            AppPage::Activity => view! { <ActivityView /> }.into_view(),
-                            AppPage::Settings => view! { <SettingsView /> }.into_view(),
-                        }}
-                    </main>
-                </div>
+                <Show
+                    when=move || ctx.session.get().is_some()
+                    fallback=move || view! {
+                        <Show
+                            when=move || ctx.pending_ip_challenge.get().is_some()
+                            fallback=move || view! { <AuthView /> }
+                        >
+                            <IpVerifyView />
+                        </Show>
+                    }
+                >
+                    <div class="min-h-screen flex flex-col">
+                        <Navbar />
+                        <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
+                            {move || match ctx.active_page.get() {
+                                AppPage::BuyerHome => view! { <BuyerHomeView /> }.into_view(),
+                                AppPage::BuyerResult => view! { <BuyerResultView /> }.into_view(),
+                                AppPage::BuyerHistory => view! { <BuyerHistoryView /> }.into_view(),
+                                AppPage::BuyerBlog => view! { <BuyerBlogView /> }.into_view(),
+                                AppPage::SellerDashboard => view! { <SellerDashboardView /> }.into_view(),
+                                AppPage::SellerSimulator => view! { <SellerSimulatorView /> }.into_view(),
+                                AppPage::SellerSettings => view! { <SellerSettingsView /> }.into_view(),
+                                AppPage::Activity => view! { <ActivityView /> }.into_view(),
+                                AppPage::Security => view! { <SecurityView /> }.into_view(),
+                            }}
+                        </main>
+                    </div>
 
-                <Show when=move || ctx.consent.get() == SessionConsent::Unset>
-                    <ConsentModal />
+                    <Show when=move || ctx.consent.get() == SessionConsent::Unset>
+                        <ConsentModal />
+                    </Show>
+
+                    <TransactionDrawer />
                 </Show>
-
-                <TransactionDrawer />
             </Show>
         </div>
     }
