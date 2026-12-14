@@ -2,21 +2,36 @@
   "use strict";
 
   const LANG_KEY = "veriflow_docs_lang";
+  const ROLE_SESSION_KEY = "veriflow_docs_visit_role";
   const CHECKLIST_KEY = "veriflow_docs_checklist";
+  const HISTORY_KEY = "veriflow_docs_buyer_history";
+  const COMPLAINTS_KEY = "veriflow_docs_complaints";
 
   const state = {
     lang: loadLang(),
-    activeTab: "checker",
+    role: loadVisitRole(), // null on every new tab/visit -> shows RoleGateway
+    activeTab: "buyer-home",
+    platform: "instagram",
+    detailsOpen: true,
+    activeResultTab: "overview",
     activeGuideCat: "marketplaces",
-    checklist: loadChecklist(),
+    checklist: loadJson(CHECKLIST_KEY, {}),
+    history: loadJson(HISTORY_KEY, []),
+    complaints: loadJson(COMPLAINTS_KEY, {
+      "tech_discount_kg": 3,
+      "apple-iphone-sale.xyz": 5,
+      "xn--steam-kys-e1a.top": 2,
+    }),
+    currentReport: null,
     backendConnected: false,
     backendIp: null,
+    trustedIps: ["194.152.38.14", "172.58.12.44"],
+    activeChallenge: null,
   };
 
   function loadLang() {
     try {
-      const saved = localStorage.getItem(LANG_KEY);
-      return saved === "en" ? "en" : "ru";
+      return localStorage.getItem(LANG_KEY) === "en" ? "en" : "ru";
     } catch (_) {
       return "ru";
     }
@@ -28,18 +43,37 @@
     } catch (_) {}
   }
 
-  function loadChecklist() {
+  function loadVisitRole() {
     try {
-      const raw = localStorage.getItem(CHECKLIST_KEY);
-      return raw ? JSON.parse(raw) : {};
+      const r = sessionStorage.getItem(ROLE_SESSION_KEY);
+      return r === "buyer" || r === "seller" ? r : null;
     } catch (_) {
-      return {};
+      return null;
     }
   }
 
-  function saveChecklist() {
+  function saveVisitRole(role) {
     try {
-      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(state.checklist));
+      if (role) {
+        sessionStorage.setItem(ROLE_SESSION_KEY, role);
+      } else {
+        sessionStorage.removeItem(ROLE_SESSION_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
     } catch (_) {}
   }
 
@@ -56,42 +90,81 @@
 
   const UI_TEXT = {
     ru: {
-      pageTitle: "VeriFlow — Портал проверки магазинов и антифрод-скоринг",
-      brandSubtitle: "Проверка магазинов и антифрод",
-      tabChecker: "Проверка магазина",
-      tabGuide: "Гайд по магазинам",
-      tabScorer: "Симулятор скоринга",
-      tabArch: "Архитектура и команда",
+      pageTitle: "VeriFlow AntiFraud — Проверка продавцов и антифрод-система",
+      gwBrandSub: "Двухролевая система безопасности",
+      gwPill: "Двойная защита сделок",
+      gwTitle: "Выберите режим работы в VeriFlow",
+      gwSubtitle: "Защита покупателей от недобросовестных продавцов и ML-мониторинг платежей для бизнеса в одном решении.",
+      gwBuyerKicker: "ДЛЯ ПОКУПАТЕЛЕЙ",
+      gwBuyerTitle: "Я Покупатель",
+      gwBuyerDesc: "Проверяйте продавцов в Instagram, Telegram и на маркетплейсах до перевода денег. Индекс доверия 0–100, анализ цены, возраста аккаунта и жалоб сообщества.",
+      gwBuyerBtn: "Войти как Покупатель →",
+      gwSellerKicker: "ДЛЯ БИЗНЕСА И КОМАНД",
+      gwSellerTitle: "Я Продавец / Бизнес",
+      gwSellerDesc: "Гибридный антифрод-скоринг транзакций (ML + 7 правил), защита от перебора карт, настройка порогов и подтверждение новых IP-адресов (IP Guard).",
+      gwSellerBtn: "Войти как Продавец →",
+      switchRoleBtn: "Сменить роль",
 
-      checkerTitle: "Проверка интернет-магазина перед оплатой",
-      checkerSubtitle: "Оценка домена, возраста сайта, способов оплаты, ценовых аномалий и совпадения ГЕО.",
-      checkerPresetsLabel: "Быстрые сценарии проверки",
-      scUrlLabel: "URL или домен магазина",
-      scCategoryLabel: "Категория магазина",
-      scAgeLabel: "Возраст домена",
-      scPaymentLabel: "Способ оплаты",
-      scPriceLabel: "Ценовая аномалия",
-      scLegalLabel: "Юрлицо и контакты",
-      scGeoLabel: "Совпадение ГЕО",
-      scSubmitBtn: "Проверить магазин",
-      scResultTitle: "Результат оценки магазина",
-      scRiskScoreLabel: "Индекс риска",
-      scFactorsTitle: "Выявленные факторы",
-      scNextStepsTitle: "Рекомендуемые действия",
-      scNoFactors: "Признаков высокого риска не обнаружено.",
+      bhBadge: "Проверка продавцов перед покупкой",
+      bhTitle: "Узнай, можно ли доверять продавцу перед покупкой",
+      bhSubtitle: "Вставьте ссылку на сайт, Instagram/Telegram-профиль или никнейм магазина. Движок оценит цену, возраст, реквизиты и жалобы покупателей за доли секунды.",
+      bhCheckBtn: "Проверить →",
+      bhPresetsLabel: "Быстрые сценарии",
+      bhToggleDetails: "Параметры сделки ▾",
+      bcSellerPrice: "Цена продавца",
+      bcMarketPrice: "Рыночная цена",
+      bcCurrency: "Валюта",
+      bcAge: "Возраст аккаунта/сайта (дн.)",
+      bcReviews: "Количество отзывов",
+      bcRating: "Рейтинг (0–5)",
+      bcEmail: "Контактный email продавца (если есть)",
+      bcPrepay: "Требует 100% предоплату",
+      bcNoPickup: "Отказ от самовывоза / осмотра",
+      bcPersonalCard: "Перевод на личную карту (P2P)",
+      bcStockPhotos: "Подозрение на стоковые фото",
+      bhStatChecks: "проверок магазинов и аккаунтов",
+      bhStatAccuracy: "точность выявления скам-витрин",
+      bhStatSpeed: "скоринг на гибридном движке",
+      bhHowTitle: "Как работает проверка",
+      bhSafetyTitle: "Безопасность до первого перевода",
+      bhSafetyDesc: "VeriFlow не запрашивает реквизиты вашей карты. Мы анализируем только публичные параметры продавца и условия сделки.",
+      bhSafetyBtn: "Открыть гайд по категориям →",
+
+      brTitle: "Отчёт о надёжности продавца",
+      brNewCheck: "← Новая проверка",
+      brTrustLabel: "Индекс доверия",
+      brDiscountKpi: "Отклонение цены",
+      brComplaintsKpi: "Жалобы базы",
+      brTabOverview: "Обзор",
+      brTabDetails: "Детали анализа",
+      brTabRecs: "Рекомендации",
+      brFeedbackHint: "Помогите другим покупателям: обновите статус этого продавца в локальной базе жалоб.",
+      brReportScam: "Сообщить об обмане",
+      brConfirmTrust: "Подтвердить надёжность",
 
       guideTitle: "Гайд по проверке категорий магазинов",
-      guideSubtitle: "Признаки надёжности, красные флаги, чек-лист покупателя и связь с правилами VeriFlow.",
+      guideSubtitle: "Признаки надёжности, красные флаги, интерактивный чек-лист и связь с правилами VeriFlow.",
       guideSafeTitle: "Признаки надёжного магазина",
       guideRedTitle: "Красные флаги",
       guideChecklistTitle: "Интерактивный чек-лист перед оплатой",
       guideResetBtn: "Сбросить",
       guideRulesTitle: "Связанные правила VeriFlow",
-      guideRulesDesc: "Какие детерминированные правила и ML-признаки срабатывают при риске в этой категории.",
+      guideRulesDesc: "Какие правила срабатывают при риске в этой категории.",
 
-      scorerTitle: "Симулятор гибридного скоринга",
+      bhHistTitle: "История проверок",
+      bhHistSubtitle: "Сохранённые отчёты по продавцам в текущей сессии и жалобы сообщества.",
+      bhHistClear: "Очистить историю",
+      bhHistEmpty: "История проверок пока пуста. Запустите проверку продавца во вкладке «Проверка».",
+
+      blogTitle: "База знаний о безопасности покупок",
+      blogSubtitle: "Практические разборы схем обмана в соцсетях, P2P и на маркетплейсах.",
+      blogProTitle: "Для команд и маркетплейсов",
+      blogProDesc: "Переключитесь в режим Продавца, чтобы протестировать 8-признаковый ML-ансамбль и API-интеграцию с Rust-бэкендом.",
+      blogProBtn: "Перейти в Seller Mode →",
+
+      scorerTitle: "Симулятор антифрод-скоринга (Seller Mode)",
       scorerSubtitle: "Клиентская копия 8 ML-признаков и 7 правил VeriFlow с реальным замером времени.",
-      scorerBackendToggle: "Подключить локальный Rust-бэкенд (127.0.0.1:8000)",
+      scorerBackendToggle: "Локальный Rust API (127.0.0.1:8000)",
       scorerPresetsLabel: "Сценарии транзакций",
       txAmount: "Сумма",
       txCurrency: "Валюта",
@@ -112,6 +185,19 @@
       txFactorsTitle: "Факторы решения (ML + Rules)",
       txNoFactors: "Выраженных риск-факторов не выявлено.",
 
+      ipgTitle: "Демонстрация IP Guard (Защита аккаунта)",
+      ipgSubtitle: "Симуляция входа с доверенного и незнакомого IP-адреса с 6-значным подтверждением и управлением списком доверенных IP.",
+      ipgSimTitle: "Проверка IP при входе",
+      ipgIpLabel: "IP-адрес входа",
+      ipgCountryLabel: "Страна",
+      ipgPresetTrusted: "Доверенный IP (офис)",
+      ipgPresetUnknown: "Незнакомый IP (DE)",
+      ipgRunBtn: "Симулировать вход",
+      ipgWarnTitle: "Обнаружен вход с нового IP-адреса",
+      ipgVerifyBtn: "Подтвердить IP",
+      ipgTrustedTitle: "Доверенные IP-адреса",
+      ipgTrustedDesc: "Отозвать доступ можно для любого адреса, кроме последнего активного.",
+
       archTitle: "Архитектура VeriFlow и команда",
       archSubtitle: "Полный стек на Rust без C-зависимостей: Axum, Tokio, Rustls, Leptos WASM и Cloud Firestore REST.",
       archRepoBtn: "Открыть репозиторий GitHub",
@@ -121,42 +207,81 @@
       archTeamTitle: "Команда проекта",
     },
     en: {
-      pageTitle: "VeriFlow — Store Verification Portal & Risk Scoring",
-      brandSubtitle: "Store Verification & Anti-Fraud",
-      tabChecker: "Store Checker",
-      tabGuide: "Verification Guide",
-      tabScorer: "Live Risk Scorer",
-      tabArch: "Architecture & Team",
+      pageTitle: "VeriFlow AntiFraud — Seller Verification & Payment Risk Engine",
+      gwBrandSub: "Dual-Role Security Platform",
+      gwPill: "Two-Sided Transaction Protection",
+      gwTitle: "Choose Your VeriFlow Workspace",
+      gwSubtitle: "Protect buyers from scam storefronts and power merchant checkout fraud scoring in one Rust-native platform.",
+      gwBuyerKicker: "FOR BUYERS",
+      gwBuyerTitle: "I am a Buyer",
+      gwBuyerDesc: "Verify Instagram, Telegram, and marketplace sellers before paying. Instant 0–100 Trust Score across pricing, tenure, and community scam reports.",
+      gwBuyerBtn: "Enter as Buyer →",
+      gwSellerKicker: "FOR MERCHANTS & RISK TEAMS",
+      gwSellerTitle: "I am a Seller / Merchant",
+      gwSellerDesc: "Hybrid checkout fraud scoring (ML + 7 rules), velocity defense, tunable thresholds, and IP Guard verification for unfamiliar login networks.",
+      gwSellerBtn: "Enter as Seller →",
+      switchRoleBtn: "Switch Role",
 
-      checkerTitle: "Pre-Payment Store Verification",
-      checkerSubtitle: "Inspect domain reputation, site age, payment method, price anomalies, and geo consistency.",
-      checkerPresetsLabel: "Quick Verification Scenarios",
-      scUrlLabel: "Store URL or domain",
-      scCategoryLabel: "Store Category",
-      scAgeLabel: "Domain Age",
-      scPaymentLabel: "Payment Method",
-      scPriceLabel: "Price Anomaly",
-      scLegalLabel: "Legal Entity & Contacts",
-      scGeoLabel: "Geo Consistency",
-      scSubmitBtn: "Verify Store",
-      scResultTitle: "Store Risk Assessment",
-      scRiskScoreLabel: "Store Risk Score",
-      scFactorsTitle: "Triggered Risk Factors",
-      scNextStepsTitle: "Recommended Next Steps",
-      scNoFactors: "No elevated risk indicators detected.",
+      bhBadge: "Pre-purchase seller verification",
+      bhTitle: "Check whether a seller is trustworthy before you pay",
+      bhSubtitle: "Paste a store URL, Instagram/Telegram handle, or shop name. The engine evaluates price anomaly, account tenure, payout method, and community complaints.",
+      bhCheckBtn: "Check Seller →",
+      bhPresetsLabel: "Quick Scenarios",
+      bhToggleDetails: "Deal Details ▾",
+      bcSellerPrice: "Seller Price",
+      bcMarketPrice: "Market Price",
+      bcCurrency: "Currency",
+      bcAge: "Account / Site Age (days)",
+      bcReviews: "Review Count",
+      bcRating: "Rating (0–5)",
+      bcEmail: "Seller Contact Email (optional)",
+      bcPrepay: "Requires 100% prepayment",
+      bcNoPickup: "Refuses pickup / inspection",
+      bcPersonalCard: "Transfer to personal card (P2P)",
+      bcStockPhotos: "Stock photos suspected",
+      bhStatChecks: "seller & storefront checks",
+      bhStatAccuracy: "scam storefront detection rate",
+      bhStatSpeed: "hybrid scoring latency",
+      bhHowTitle: "How It Works",
+      bhSafetyTitle: "Safety Before Your First Transfer",
+      bhSafetyDesc: "VeriFlow never asks for your card numbers. We only evaluate public seller signals and deal terms.",
+      bhSafetyBtn: "Open Category Guide →",
+
+      brTitle: "Seller Trust Report",
+      brNewCheck: "← New Check",
+      brTrustLabel: "Trust Score",
+      brDiscountKpi: "Price Discount",
+      brComplaintsKpi: "Community Reports",
+      brTabOverview: "Overview",
+      brTabDetails: "Analysis Details",
+      brTabRecs: "Recommendations",
+      brFeedbackHint: "Help other buyers by updating this seller's status in the local community registry.",
+      brReportScam: "Report Scam",
+      brConfirmTrust: "Confirm Trustworthy",
 
       guideTitle: "Store Category Verification Guide",
-      guideSubtitle: "Trust signals, red flags, interactive buyer checklist, and VeriFlow rule mapping.",
+      guideSubtitle: "Trust signals, red flags, interactive checklist, and VeriFlow rule mapping.",
       guideSafeTitle: "Safe Signs",
       guideRedTitle: "Red Flags",
       guideChecklistTitle: "Pre-Payment Verification Checklist",
       guideResetBtn: "Reset",
       guideRulesTitle: "Mapped VeriFlow Rules",
-      guideRulesDesc: "Deterministic rules and ML signals triggered by risk patterns in this category.",
+      guideRulesDesc: "Signals triggered by risk patterns in this vertical.",
 
-      scorerTitle: "Live Hybrid Risk Scorer",
+      bhHistTitle: "Verification History",
+      bhHistSubtitle: "Saved seller reports in this browser and community complaint counts.",
+      bhHistClear: "Clear History",
+      bhHistEmpty: "No checks recorded yet. Run a seller check from the Check tab.",
+
+      blogTitle: "Buyer Safety Knowledge Base",
+      blogSubtitle: "Practical breakdowns of social-commerce, P2P, and marketplace fraud patterns.",
+      blogProTitle: "For Risk Teams & Marketplaces",
+      blogProDesc: "Switch to Seller Mode to test the 8-feature ML ensemble and local Rust backend API integration.",
+      blogProBtn: "Switch to Seller Mode →",
+
+      scorerTitle: "Checkout Risk Simulator (Seller Mode)",
       scorerSubtitle: "Client-side mirror of VeriFlow's 8-feature ML ensemble + 7 rules with real performance.now() timing.",
-      scorerBackendToggle: "Connect Local Rust Backend (127.0.0.1:8000)",
+      scorerBackendToggle: "Local Rust API (127.0.0.1:8000)",
       scorerPresetsLabel: "Transaction Scenarios",
       txAmount: "Amount",
       txCurrency: "Currency",
@@ -177,6 +302,19 @@
       txFactorsTitle: "Decision Factors (ML + Rules)",
       txNoFactors: "No elevated risk factors triggered.",
 
+      ipgTitle: "IP Guard Demo (Account Protection)",
+      ipgSubtitle: "Simulate trusted vs unfamiliar IP login with 6-digit challenge verification and trusted IP revocation.",
+      ipgSimTitle: "Sign-In IP Verification",
+      ipgIpLabel: "Login IP Address",
+      ipgCountryLabel: "Country",
+      ipgPresetTrusted: "Trusted IP (Office)",
+      ipgPresetUnknown: "Unknown IP (DE)",
+      ipgRunBtn: "Simulate Login",
+      ipgWarnTitle: "Sign-in from unfamiliar IP detected",
+      ipgVerifyBtn: "Verify IP",
+      ipgTrustedTitle: "Trusted IP Addresses",
+      ipgTrustedDesc: "Revoke any trusted IP except the last remaining address.",
+
       archTitle: "VeriFlow Architecture & Team",
       archSubtitle: "Zero-C-deps 100% Rust stack: Axum, Tokio, Rustls, Leptos WASM, and Cloud Firestore REST.",
       archRepoBtn: "Open GitHub Repository",
@@ -187,524 +325,654 @@
     },
   };
 
-  const VERDICT_LABELS = {
-    ru: { APPROVE: "Одобрено (APPROVE)", REVIEW: "Проверка (REVIEW)", BLOCK: "Блок (BLOCK)" },
-    en: { APPROVE: "Approve", REVIEW: "Review", BLOCK: "Block" },
+  const GATEWAY_POINTS = {
+    ru: {
+      buyer: [
+        "Индекс доверия 0–100 (SAFE / CAUTION / SCAM)",
+        "Проверка скидок, возраста аккаунта и P2P-рисков",
+        "Жалобы сообщества и 6-категорийный гайд безопасности",
+      ],
+      seller: [
+        "Гибридный скоринг (24 Decision Stumps + Logistic Regression)",
+        "7 правил, velocity-защита и настройка порогов",
+        "IP Guard: 6-значное подтверждение новых IP-адресов",
+      ],
+    },
+    en: {
+      buyer: [
+        "0–100 Trust Score (SAFE / CAUTION / SCAM)",
+        "Price anomaly, account age & P2P transfer analysis",
+        "Community scam reports & 6-category safety guide",
+      ],
+      seller: [
+        "Hybrid scoring (24 Decision Stumps + Logistic Regression)",
+        "7 rules, velocity defense & configurable thresholds",
+        "IP Guard: 6-digit verification for unfamiliar login IPs",
+      ],
+    },
   };
 
-  const STORE_OPTIONS = {
-    category: [
-      { value: "marketplaces", ru: "Маркетплейсы (WB / Ozon / Amazon)", en: "Marketplaces (WB / Ozon / Amazon)" },
-      { value: "electronics", ru: "Электроника и техника", en: "Electronics & Tech" },
-      { value: "digital_goods", ru: "Цифровые товары и игры", en: "Digital Goods & Gaming" },
-      { value: "social_commerce", ru: "Магазины в Instagram / Telegram", en: "Instagram / Telegram Shops" },
-      { value: "crypto_p2p", ru: "Криптообменники и P2P", en: "Crypto Exchanges & P2P" },
-      { value: "crossborder_saas", ru: "Зарубежные бутики и SaaS", en: "Cross-Border & SaaS" },
+  const NAV_BY_ROLE = {
+    buyer: [
+      { id: "buyer-home", ru: "Проверка", en: "Check" },
+      { id: "buyer-result", ru: "Отчёт", en: "Report" },
+      { id: "buyer-guide", ru: "Гайд", en: "Guide" },
+      { id: "buyer-history", ru: "История", en: "History" },
+      { id: "buyer-blog", ru: "Блог", en: "Blog" },
+      { id: "arch", ru: "О проекте", en: "About" },
     ],
-    age: [
-      { value: "gt_6m", ru: "Старше 6 месяцев", en: "Older than 6 months" },
-      { value: "1_6m", ru: "От 1 до 6 месяцев", en: "1 to 6 months" },
-      { value: "lt_30d", ru: "Менее 30 дней", en: "Less than 30 days" },
-    ],
-    payment: [
-      { value: "3ds_gateway", ru: "Карта с 3-D Secure / официальный эквайринг", en: "3-DS Card / Official Gateway" },
-      { value: "cod", ru: "Оплата при получении (после проверки)", en: "Cash on Delivery" },
-      { value: "p2p_card", ru: "P2P-перевод на личную карту", en: "P2P Transfer to Personal Card" },
-      { value: "crypto_only", ru: "Только криптовалюта (без возврата)", en: "Crypto-Only (Irreversible)" },
-    ],
-    price: [
-      { value: "normal", ru: "Рыночная цена", en: "Normal Market Price" },
-      { value: "discount_40_60", ru: "Скидка 40%–60% от рынка", en: "40%–60% Below Market" },
-      { value: "discount_70_plus", ru: "Аномально дёшево (-70% и ниже)", en: "-70%+ Below Market" },
-    ],
-    legal: [
-      { value: "verified_legal", ru: "Есть ИНН/БИН, оферта и корпоративный email", en: "Company ID, Terms & Corporate Email" },
-      { value: "messenger_only", ru: "Только мессенджер / бесплатная почта", en: "Messenger / Free Email Only" },
-      { value: "no_contacts", ru: "Одноразовый email / нет реквизитов", en: "Disposable Email / No Contacts" },
-    ],
-    geo: [
-      { value: "same_country", ru: "Страна карты и сервера магазина совпадают", en: "Same Country (Card & Store/IP)" },
-      { value: "geo_mismatch", ru: "Несовпадение страны карты и IP магазина", en: "Card vs Store/IP Geo Mismatch" },
+    seller: [
+      { id: "seller-scorer", ru: "Симулятор", en: "Simulator" },
+      { id: "seller-ipguard", ru: "Безопасность IP", en: "IP Guard" },
+      { id: "arch", ru: "Архитектура", en: "Architecture" },
     ],
   };
 
-  const STORE_PRESETS = [
+  /* ================= BUYER MODE ENGINE ================= */
+  const BUYER_PRESETS = [
     {
-      id: "safe_marketplace",
-      ru: "1. Надёжный маркетплейс",
-      en: "1. Safe Marketplace",
+      id: "safe_official",
+      ru: "1. Надёжный магазин",
+      en: "1. Trusted Store",
+      platform: "ozon",
       data: {
-        url: "https://www.ozon.ru",
-        category: "marketplaces",
-        age: "gt_6m",
-        payment: "3ds_gateway",
-        price: "normal",
-        legal: "verified_legal",
-        geo: "same_country",
+        target: "https://www.ozon.ru/seller/official-electronics",
+        sellerPrice: "980",
+        marketPrice: "1020",
+        currency: "USD",
+        age: "940",
+        reviews: "412",
+        rating: "4.9",
+        email: "support@ozon.ru",
+        prepay: false,
+        noPickup: false,
+        personalCard: false,
+        stockPhotos: false,
       },
     },
     {
-      id: "fake_iphone",
-      ru: "2. Фейковый iPhone -70%",
-      en: "2. Fake iPhone -70% Site",
+      id: "scam_insta",
+      ru: "2. Скам iPhone в Instagram (-62%)",
+      en: "2. Scam Instagram iPhone (-62%)",
+      platform: "instagram",
       data: {
-        url: "http://apple-iphone-sale.xyz",
-        category: "electronics",
-        age: "lt_30d",
-        payment: "p2p_card",
-        price: "discount_70_plus",
-        legal: "no_contacts",
-        geo: "geo_mismatch",
+        target: "@tech_discount_kg",
+        sellerPrice: "420",
+        marketPrice: "1100",
+        currency: "USD",
+        age: "12",
+        reviews: "2",
+        rating: "3.1",
+        email: "sales@tempmail.com",
+        prepay: true,
+        noPickup: true,
+        personalCard: true,
+        stockPhotos: true,
       },
     },
     {
-      id: "insta_drop",
-      ru: "3. Instagram-магазин на дроп-карту",
-      en: "3. Instagram Drop-Card Shop",
+      id: "caution_tg",
+      ru: "3. Сомнительный Telegram-канал",
+      en: "3. Caution Telegram Shop",
+      platform: "telegram",
       data: {
-        url: "https://trend-store-drop.shop",
-        category: "social_commerce",
-        age: "lt_30d",
-        payment: "p2p_card",
-        price: "discount_40_60",
-        legal: "messenger_only",
-        geo: "same_country",
+        target: "@sneakers_outlet_bishkek",
+        sellerPrice: "95",
+        marketPrice: "155",
+        currency: "USD",
+        age: "45",
+        reviews: "8",
+        rating: "4.1",
+        email: "sneakers.outlet@gmail.com",
+        prepay: true,
+        noPickup: false,
+        personalCard: true,
+        stockPhotos: false,
       },
     },
     {
-      id: "shady_keys",
-      ru: "4. Сомнительные ключи игр",
-      en: "4. Shady Game Keys Site",
+      id: "phish_clone",
+      ru: "4. Фишинг-клон маркетплейса",
+      en: "4. Marketplace Phishing Clone",
+      platform: "wildberries",
       data: {
-        url: "https://xn--steam-kys-e1a.top",
-        category: "digital_goods",
-        age: "1_6m",
-        payment: "crypto_only",
-        price: "discount_40_60",
-        legal: "no_contacts",
-        geo: "geo_mismatch",
-      },
-    },
-    {
-      id: "offshore_crypto",
-      ru: "5. Офшорный криптообменник",
-      en: "5. Offshore Crypto Exchange",
-      data: {
-        url: "http://185.220.101.14/exchange",
-        category: "crypto_p2p",
-        age: "lt_30d",
-        payment: "crypto_only",
-        price: "normal",
-        legal: "no_contacts",
-        geo: "geo_mismatch",
+        target: "http://w1ldberries-pay.xyz",
+        sellerPrice: "180",
+        marketPrice: "490",
+        currency: "USD",
+        age: "4",
+        reviews: "0",
+        rating: "0.0",
+        email: "pay@guerrillamail.com",
+        prepay: true,
+        noPickup: true,
+        personalCard: true,
+        stockPhotos: true,
       },
     },
   ];
 
-  const RISKY_TLDS = ["xyz", "top", "shop", "click", "icu", "cfd", "buzz", "gq", "tk", "ml"];
-
-  const KNOWN_BRANDS = [
-    { brand: "wildberries", official: ["wildberries.ru", "wildberries.kz", "wb.ru"] },
-    { brand: "ozon", official: ["ozon.ru", "ozon.kz", "ozon.by"] },
-    { brand: "kaspi", official: ["kaspi.kz"] },
-    { brand: "amazon", official: ["amazon.com", "amazon.de", "amazon.co.uk"] },
-    { brand: "apple", official: ["apple.com"] },
-    { brand: "steam", official: ["steampowered.com", "steamcommunity.com"] },
-    { brand: "aliexpress", official: ["aliexpress.com", "aliexpress.ru"] },
-    { brand: "binance", official: ["binance.com"] },
-    { brand: "avito", official: ["avito.ru"] },
-    { brand: "dns", official: ["dns-shop.ru"] },
+  const RISKY_TLDS = ["xyz", "top", "shop", "click", "icu", "cfd", "tk", "ml"];
+  const DISPOSABLE_DOMAINS = [
+    "tempmail.com",
+    "10minutemail.com",
+    "guerrillamail.com",
+    "mailinator.com",
+    "yopmail.com",
+    "trashmail.com",
+    "throwaway.email",
+    "dispostable.com",
+    "sharklasers.com",
+    "getnada.com",
   ];
 
-  function levenshtein(a, b) {
-    const m = a.length;
-    const n = b.length;
-    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-    for (let i = 0; i <= m; i++) dp[i][0] = i;
-    for (let j = 0; j <= n; j++) dp[0][j] = j;
-    for (let i = 1; i <= m; i++) {
-      for (let j = 1; j <= n; j++) {
-        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-      }
-    }
-    return dp[m][n];
+  function normalizeSellerTarget(raw) {
+    let s = (raw || "").trim().toLowerCase();
+    s = s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/^@/, "");
+    s = s.split("?")[0].split("#")[0].replace(/\/+$/, "");
+    return s;
   }
 
-  function parseStoreUrl(raw) {
-    let input = (raw || "").trim();
-    let hasExplicitHttp = /^http:\/\//i.test(input);
-    let hasExplicitHttps = /^https:\/\//i.test(input);
-    if (!/^https?:\/\//i.test(input)) {
-      input = "https://" + input;
-    }
-    let hostname = "";
-    let protocol = "https:";
-    try {
-      const parsed = new URL(input);
-      hostname = parsed.hostname.toLowerCase();
-      protocol = parsed.protocol;
-    } catch (_) {
-      hostname = input.replace(/^https?:\/\//i, "").split("/")[0].split(":")[0].toLowerCase();
-    }
-    const isHttps = hasExplicitHttps || (!hasExplicitHttp && protocol === "https:");
-    const isRawIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
-    const isPunycode = hostname.includes("xn--");
-    const parts = hostname.split(".").filter(Boolean);
-    const tld = parts.length > 1 ? parts[parts.length - 1] : "";
-    const sld = parts.length > 1 ? parts[parts.length - 2] : parts[0] || "";
-
-    let typosquatBrand = null;
-    if (hostname && !isRawIp) {
-      for (const item of KNOWN_BRANDS) {
-        const isOfficial = item.official.some(
-          (off) => hostname === off || hostname.endsWith("." + off)
-        );
-        if (isOfficial) {
-          typosquatBrand = null;
-          break;
-        }
-        const normalizedSld = sld.replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e");
-        if (
-          hostname.includes(item.brand) ||
-          (sld.length >= 4 && levenshtein(normalizedSld, item.brand) <= 2)
-        ) {
-          typosquatBrand = item.brand;
-          break;
-        }
-      }
-    }
-
+  function hasSuspiciousTargetPattern(raw) {
+    const lower = (raw || "").trim().toLowerCase();
+    const host = normalizeSellerTarget(raw).split("/")[0];
+    const isRawIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    const isPunycode = host.includes("xn--");
+    const tld = host.includes(".") ? host.split(".").pop() : "";
+    const isRiskyTld = RISKY_TLDS.includes(tld);
+    const typosquat =
+      host.includes("w1ldberries") ||
+      host.includes("oz0n") ||
+      host.includes("kaspi-pay") ||
+      host.includes("app1e") ||
+      host.includes("al1express") ||
+      (host.includes("wildberries") && !host.endsWith("wildberries.ru") && !host.endsWith("wildberries.kz"));
     return {
-      raw: (raw || "").trim(),
-      hostname,
-      isHttps,
+      isHttp: /^http:\/\//.test(lower),
       isRawIp,
       isPunycode,
+      isRiskyTld,
       tld,
-      isRiskyTld: RISKY_TLDS.includes(tld),
-      typosquatBrand,
+      typosquat,
+      anySuspicious: isRawIp || isPunycode || isRiskyTld || typosquat,
     };
   }
 
-  function evaluateStore() {
-    const urlRaw = document.getElementById("sc-url").value;
-    const category = document.getElementById("sc-category").value;
-    const age = document.getElementById("sc-age").value;
-    const payment = document.getElementById("sc-payment").value;
-    const price = document.getElementById("sc-price").value;
-    const legal = document.getElementById("sc-legal").value;
-    const geo = document.getElementById("sc-geo").value;
-
-    const hostInfo = parseStoreUrl(urlRaw);
-    const factors = [];
-    let score = 0;
-
-    function addFactor(code, impact, titleRu, titleEn, descRu, descEn) {
-      score += impact;
-      factors.push({ code, impact, titleRu, titleEn, descRu, descEn });
-    }
-
-    if (!hostInfo.hostname) {
-      addFactor(
-        "INVALID_DOMAIN",
-        40,
-        "Некорректный домен",
-        "Invalid Domain",
-        "Не удалось распознать имя хоста из введённого адреса.",
-        "Could not parse a valid hostname from the provided URL."
-      );
-    }
-    if (!hostInfo.isHttps) {
-      addFactor(
-        "NO_HTTPS",
-        20,
-        "Отсутствует HTTPS (TLS)",
-        "Missing HTTPS Encryption",
-        "Передача данных по незащищённому HTTP повышает риск перехвата платёжной формы.",
-        "Unencrypted HTTP exposes checkout inputs to interception."
-      );
-    }
-    if (hostInfo.isRawIp) {
-      addFactor(
-        "RAW_IP_HOST",
-        30,
-        "Магазин размещён на прямом IP",
-        "Direct IP Address Host",
-        "Легитимные магазины не принимают оплату на сыром IP-адресе без домена.",
-        "Legitimate storefronts do not operate checkout directly on a bare IP address."
-      );
-    }
-    if (hostInfo.isPunycode) {
-      addFactor(
-        "PUNYCODE_IDN",
-        25,
-        "Punycode / подмена символов (xn--)",
-        "Punycode Homograph Domain (xn--)",
-        "Домен использует интернационализированную кодировку, что часто применяется для фишинга.",
-        "IDN punycode domain detected, a common vector for homograph lookalike phishing."
-      );
-    }
-    if (hostInfo.isRiskyTld) {
-      addFactor(
-        "RISKY_TLD",
-        15,
-        `Высокорисковая доменная зона (.${hostInfo.tld})`,
-        `High-Risk TLD (.${hostInfo.tld})`,
-        "Дешёвые доменные зоны массово используются однодневными витринами.",
-        "Disposable top-level domain frequently abused by short-lived scam storefronts."
-      );
-    }
-    if (hostInfo.typosquatBrand) {
-      addFactor(
-        "TYPOSQUATTING",
-        35,
-        `Имитация бренда (${hostInfo.typosquatBrand})`,
-        `Brand Typosquatting (${hostInfo.typosquatBrand})`,
-        "Имя домена мимикрирует под известный бренд, но не является официальным доменом.",
-        "Domain resembles a well-known brand without matching its official domain."
-      );
-    }
-    if (age === "lt_30d") {
-      addFactor(
-        "NEW_DOMAIN_LT30D",
-        22,
-        "Свежий домен (менее 30 дней)",
-        "Newly Registered Domain (< 30d)",
-        "Однодневные магазины обычно регистрируются за несколько дней до запуска рекламы.",
-        "Newly registered domains under 30 days carry elevated storefront fraud risk."
-      );
-    } else if (age === "1_6m") {
-      addFactor(
-        "YOUNG_DOMAIN_1_6M",
-        10,
-        "Молодой домен (1–6 месяцев)",
-        "Young Domain (1–6 months)",
-        "История домена ограничена; стоит дополнительно проверить отзывы и юрлицо.",
-        "Limited domain history; verify corporate registration and independent reviews."
-      );
-    }
-
-    if (payment === "p2p_card") {
-      addFactor(
-        "P2P_PERSONAL_CARD",
-        30,
-        "Оплата P2P-переводом на карту физлица",
-        "P2P Transfer to Personal Card",
-        "Перевод на карту частного лица лишает покупателя банковского чарджбэка.",
-        "Direct P2P card transfers bypass merchant acquiring and forfeit chargeback rights."
-      );
-    } else if (payment === "crypto_only") {
-      addFactor(
-        "CRYPTO_ONLY",
-        25,
-        "Только невозвратная криптовалюта",
-        "Irreversible Crypto-Only Checkout",
-        "Отсутствие карточного эквайринга не позволяет оспорить платёж при недоставке.",
-        "No card gateway available; crypto transfers cannot be reversed via chargeback."
-      );
-    } else if (payment === "cod") {
-      addFactor(
-        "CASH_ON_DELIVERY",
-        5,
-        "Оплата при получении",
-        "Cash on Delivery",
-        "Безопаснее предоплаты, но проверьте товар до передачи денег курьеру.",
-        "Lower prepayment risk, though goods should still be inspected before payment."
-      );
-    }
-
-    if (price === "discount_70_plus") {
-      addFactor(
-        "PRICE_ANOMALY_70",
-        28,
-        "Критическая скидка (-70% и ниже)",
-        "Extreme Price Anomaly (-70%+)",
-        "Цена существенно ниже оптовой себестоимости — классическая приманка фейковых витрин.",
-        "Pricing far below wholesale cost is a strong indicator of a non-delivery trap."
-      );
-    } else if (price === "discount_40_60") {
-      addFactor(
-        "PRICE_ANOMALY_40",
-        14,
-        "Подозрительная скидка (-40%..-60%)",
-        "Suspicious Discount (-40%..-60%)",
-        "Существенное отклонение от среднерыночной цены требует проверки происхождения товара.",
-        "Large deviation below market pricing warrants extra verification of stock authenticity."
-      );
-    }
-
-    if (legal === "no_contacts") {
-      addFactor(
-        "NO_LEGAL_ENTITY",
-        25,
-        "Нет реквизитов / одноразовый email",
-        "Missing Legal Entity / Disposable Email",
-        "Анонимный продавец без ИНН/БИН и официальных контактов не несёт юридической ответственности.",
-        "No legal entity ID or verified support channel to escalate disputes."
-      );
-    } else if (legal === "messenger_only") {
-      addFactor(
-        "MESSENGER_ONLY",
-        14,
-        "Связь только в мессенджере",
-        "Messenger / Free Email Only",
-        "Отсутствуют юридические реквизиты и публичная оферта на домене.",
-        "Communication restricted to chat apps without published legal registration."
-      );
-    }
-
-    if (geo === "geo_mismatch") {
-      addFactor(
-        "STORE_GEO_MISMATCH",
-        18,
-        "Несовпадение ГЕО магазина и карты",
-        "Store / IP vs Card Geo Mismatch",
-        "Хостинг или IP витрины находится в иной юрисдикции, чем заявленный рынок и карта.",
-        "Merchant infrastructure IP country diverges from your card and target market."
-      );
-    }
-
-    if (category === "crypto_p2p" || category === "digital_goods" || category === "social_commerce") {
-      addFactor(
-        "HIGH_RISK_VERTICAL",
-        6,
-        "Высокорисковая категория витрины",
-        "Elevated-Risk Store Category",
-        "В данной категории статистика оспариваний и социальной инженерии выше среднего.",
-        "This vertical carries higher historical chargeback and social-engineering rates."
-      );
-    }
-
-    score = Math.min(100, Math.max(0, score));
-    const verdict = score >= 65 ? "BLOCK" : score >= 30 ? "REVIEW" : "APPROVE";
-    factors.sort((a, b) => b.impact - a.impact);
-
-    renderStoreParsedHints(hostInfo);
-    renderStoreResult(hostInfo, score, verdict, factors);
+  function isDisposableEmail(email) {
+    const idx = email.indexOf("@");
+    if (idx === -1) return false;
+    return DISPOSABLE_DOMAINS.includes(email.slice(idx + 1).trim().toLowerCase());
   }
 
-  function renderStoreParsedHints(hostInfo) {
-    const box = document.getElementById("sc-parsed-host");
+  function renderBuyerTargetHints() {
+    const box = document.getElementById("bc-target-hints");
     clearNode(box);
+    const raw = document.getElementById("bc-target").value;
+    const norm = normalizeSellerTarget(raw);
+    const pat = hasSuspiciousTargetPattern(raw);
     const lang = state.lang;
-    if (!hostInfo.hostname) {
-      box.appendChild(el("span", "mini-tag mini-tag-danger", lang === "ru" ? "Хост не распознан" : "No host"));
-      return;
+
+    if (!norm) return;
+    box.appendChild(el("span", "mini-tag mono", norm));
+    if (pat.isHttp) box.appendChild(el("span", "mini-tag mini-tag-danger mono", "HTTP"));
+    if (pat.isPunycode) box.appendChild(el("span", "mini-tag mini-tag-danger mono", "xn--"));
+    if (pat.isRiskyTld) box.appendChild(el("span", "mini-tag mini-tag-warn mono", "." + pat.tld));
+    if (pat.typosquat) {
+      box.appendChild(el("span", "mini-tag mini-tag-danger", lang === "ru" ? "Мимикрия бренда" : "Brand Lookalike"));
     }
-    box.appendChild(
-      el(
-        "span",
-        "mini-tag mono",
-        hostInfo.hostname
-      )
-    );
-    box.appendChild(
-      el(
-        "span",
-        hostInfo.isHttps ? "mini-tag mini-tag-safe mono" : "mini-tag mini-tag-danger mono",
-        hostInfo.isHttps ? "HTTPS" : "HTTP"
-      )
-    );
-    if (hostInfo.isRawIp) {
-      box.appendChild(el("span", "mini-tag mini-tag-danger", lang === "ru" ? "Прямой IP" : "Raw IP"));
+  }
+
+  function evaluateBuyerCheck(saveToHistory) {
+    const start = performance.now();
+    const targetInput = document.getElementById("bc-target").value.trim();
+    const normalized = normalizeSellerTarget(targetInput);
+    const sellerPrice = Math.max(0.01, parseFloat(document.getElementById("bc-seller-price").value) || 1);
+    const marketPrice = Math.max(0.01, parseFloat(document.getElementById("bc-market-price").value) || sellerPrice);
+    const currency = document.getElementById("bc-currency").value || "USD";
+    const age = Math.max(0, parseInt(document.getElementById("bc-age").value, 10) || 0);
+    const reviews = Math.max(0, parseInt(document.getElementById("bc-reviews").value, 10) || 0);
+    const rating = Math.min(5, Math.max(0, parseFloat(document.getElementById("bc-rating").value) || 0));
+    const email = (document.getElementById("bc-email").value || "").trim().toLowerCase();
+    const prepay = Boolean(document.getElementById("bc-prepay").checked);
+    const noPickup = Boolean(document.getElementById("bc-no-pickup").checked);
+    const personalCard = Boolean(document.getElementById("bc-personal-card").checked);
+    const stockPhotos = Boolean(document.getElementById("bc-stock-photos").checked);
+
+    const discount = marketPrice > 0 ? Math.max(0, ((marketPrice - sellerPrice) / marketPrice) * 100) : 0;
+    const pat = hasSuspiciousTargetPattern(targetInput);
+    const complaints = Number(state.complaints[normalized] || 0);
+    const dispEmail = isDisposableEmail(email);
+
+    // 7 Buyer Rules matching backend/src/engine/buyer_rules.rs
+    const reasons = [];
+    let ruleScore = 0;
+
+    if (discount >= 40) {
+      const impact = discount >= 60 ? 34 : 22;
+      ruleScore += impact;
+      reasons.push({
+        source: "RULE",
+        code: "PRICE_ANOMALY",
+        impact,
+        titleRu: `Аномальная скидка (-${discount.toFixed(0)}%)`,
+        titleEn: `Price Anomaly (-${discount.toFixed(0)}%)`,
+        descRu: "Цена значительно ниже рыночной — частый признак фейкового объявления.",
+        descEn: "Seller price is steeply below market benchmark, a common scam lure.",
+      });
     }
-    if (hostInfo.isPunycode) {
-      box.appendChild(el("span", "mini-tag mini-tag-danger mono", "xn-- punycode"));
+    if (age <= 30) {
+      const impact = age <= 7 ? 28 : 20;
+      ruleScore += impact;
+      reasons.push({
+        source: "RULE",
+        code: "FRESH_SELLER_ACCOUNT",
+        impact,
+        titleRu: `Свежий аккаунт / сайт (${age} дн.)`,
+        titleEn: `Fresh Seller Account (${age}d)`,
+        descRu: "Регистрация младше 30 дней не даёт подтверждённой истории сделок.",
+        descEn: "Account or domain under 30 days lacks verifiable transaction history.",
+      });
     }
-    if (hostInfo.isRiskyTld) {
-      box.appendChild(el("span", "mini-tag mini-tag-warn mono", "." + hostInfo.tld));
+    if (prepay && noPickup) {
+      ruleScore += 25;
+      reasons.push({
+        source: "RULE",
+        code: "PREPAYMENT_AND_NO_PICKUP",
+        impact: 25,
+        titleRu: "100% предоплата + отказ от осмотра",
+        titleEn: "Full Prepayment + No Pickup",
+        descRu: "Продавец требует полную предоплату и не допускает самовывоз или проверку.",
+        descEn: "Demands 100% upfront payment while refusing in-person inspection.",
+      });
+    } else if (prepay) {
+      ruleScore += 10;
+      reasons.push({
+        source: "RULE",
+        code: "PREPAYMENT_ONLY",
+        impact: 10,
+        titleRu: "Требуется 100% предоплата",
+        titleEn: "Full Prepayment Required",
+        descRu: "Оплата до отправки повышает риск при отсутствии защиты площадки.",
+        descEn: "Upfront payment increases risk outside marketplace escrow.",
+      });
     }
-    if (hostInfo.typosquatBrand) {
-      box.appendChild(
+    if (personalCard) {
+      ruleScore += 20;
+      reasons.push({
+        source: "RULE",
+        code: "PERSONAL_CARD_TRANSFER",
+        impact: 20,
+        titleRu: "Перевод на личную карту (P2P)",
+        titleEn: "Personal Card P2P Transfer",
+        descRu: "P2P-переводы физлицам невозможно оспорить через банковский чарджбэк.",
+        descEn: "Direct P2P transfers bypass merchant acquiring and forfeit chargeback rights.",
+      });
+    }
+    if (complaints >= 1) {
+      const impact = 20 + Math.min(25, complaints * 8);
+      ruleScore += impact;
+      reasons.push({
+        source: "RULE",
+        code: "COMMUNITY_COMPLAINTS",
+        impact,
+        titleRu: `Жалобы покупателей (${complaints})`,
+        titleEn: `Community Scam Reports (${complaints})`,
+        descRu: "В локальной базе зафиксированы подтверждённые жалобы на этот профиль.",
+        descEn: "Community database contains scam reports against this seller.",
+      });
+    }
+    if (reviews < 5 || rating < 3.4) {
+      ruleScore += 15;
+      reasons.push({
+        source: "RULE",
+        code: "LOW_OR_EMPTY_REVIEWS",
+        impact: 15,
+        titleRu: "Мало отзывов или низкий рейтинг",
+        titleEn: "Thin Reviews or Low Rating",
+        descRu: `Отзывов: ${reviews}, рейтинг: ${rating.toFixed(1)} из 5.`,
+        descEn: `Reviews: ${reviews}, rating: ${rating.toFixed(1)} / 5.0.`,
+      });
+    }
+    if (pat.anySuspicious || stockPhotos || dispEmail) {
+      ruleScore += 18;
+      reasons.push({
+        source: "RULE",
+        code: "SUSPICIOUS_TARGET_OR_PHOTOS",
+        impact: 18,
+        titleRu: "Подозрительный домен, фото или email",
+        titleEn: "Suspicious Target, Photos, or Email",
+        descRu: "Обнаружены признаки мимикрии домена, стоковых фото или временной почты.",
+        descEn: "Detected risky TLD/lookalike domain, stock imagery, or disposable email.",
+      });
+    }
+    ruleScore = Math.min(100, ruleScore);
+
+    // Buyer ML ensemble mirror
+    const mlParts = [
+      { val: discount >= 50 ? 1.45 : discount >= 25 ? 0.55 : -0.4, ru: "ML: Ценовое отклонение от рынка", en: "ML: Market Price Deviation" },
+      { val: age <= 14 ? 1.15 : age <= 45 ? 0.35 : -0.5, ru: "ML: Малый срок жизни продавца", en: "ML: Short Seller Tenure" },
+      { val: (prepay ? 0.5 : -0.25) + (personalCard ? 0.75 : -0.25) + (noPickup ? 0.65 : -0.15), ru: "ML: Профиль условий оплаты", en: "ML: Checkout Risk Profile" },
+      { val: complaints >= 1 ? 1.3 : reviews >= 25 && rating >= 4.5 ? -0.65 : 0.25, ru: "ML: Сигнал репутации и жалоб", en: "ML: Reputation & Reports Signal" },
+    ];
+    const logit = mlParts.reduce((a, b) => a + b.val, -1.1);
+    const mlScore = Math.min(100, Math.max(0, (1 / (1 + Math.exp(-logit))) * 100));
+
+    mlParts
+      .filter((p) => p.val > 0.3)
+      .sort((a, b) => b.val - a.val)
+      .slice(0, 2)
+      .forEach((p) => {
+        reasons.push({
+          source: "ML",
+          code: "ML_SIGNAL",
+          impact: Number((p.val * 14).toFixed(1)),
+          titleRu: p.ru,
+          titleEn: p.en,
+          descRu: "Вклад ML-ансамбля из 24 решающих пней и логистической регрессии.",
+          descEn: "Contribution from 24 boosted decision stumps + logistic regression.",
+        });
+      });
+
+    let riskScore = Math.min(100, Math.max(0, mlScore * 0.5 + ruleScore * 0.5));
+    if (complaints >= 2 || ruleScore >= 70) {
+      riskScore = Math.max(riskScore, 70);
+    }
+    const trustScore = Math.round(Math.min(100, Math.max(0, 100 - riskScore)));
+    const verdict = trustScore >= 70 ? "SAFE" : trustScore >= 40 ? "CAUTION" : "SCAM";
+
+    reasons.sort((a, b) => b.impact - a.impact);
+    const latencyMs = Math.max(0.05, performance.now() - start);
+
+    const recRu =
+      verdict === "SCAM"
+        ? [
+            "Не переводите деньги на личную карту (P2P) и не вносите предоплату.",
+            "Настаивайте на оплате при получении после проверки или через эскроу маркетплейса.",
+            "Если продавец прислал внешнюю ссылку на оплату — закройте страницу.",
+          ]
+        : verdict === "CAUTION"
+        ? [
+            "Запросите видео-подтверждение наличия товара с датой на листе бумаги.",
+            "Проверьте историю переименований профиля и используйте виртуальную карту с лимитом.",
+            "Договоритесь о самовывозе или доставке с осмотром до оплаты.",
+          ]
+        : [
+            "Базовые метрики доверия в норме. Оплачивайте через официальный эквайринг с 3-D Secure.",
+            "Сохраняйте чек и переписку до фактического получения заказа.",
+          ];
+
+    const recEn =
+      verdict === "SCAM"
+        ? [
+            "Do not send P2P transfers to personal cards or pay 100% upfront.",
+            "Insist on marketplace escrow or cash-on-delivery after physical inspection.",
+            "Close external payment links immediately.",
+          ]
+        : verdict === "CAUTION"
+        ? [
+            "Request a live video showing the product with today's date.",
+            "Check account rename history and use a capped virtual card.",
+            "Prefer in-person pickup or inspect-on-delivery.",
+          ]
+        : [
+            "Baseline trust indicators look healthy. Pay via official 3-D Secure checkout.",
+            "Keep order receipts and chat records until delivery is confirmed.",
+          ];
+
+    const report = {
+      id: "chk_" + Date.now(),
+      targetInput,
+      normalized,
+      platform: state.platform,
+      sellerPrice,
+      marketPrice,
+      currency,
+      discount,
+      age,
+      reviews,
+      rating,
+      complaints,
+      mlScore,
+      ruleScore,
+      riskScore,
+      trustScore,
+      verdict,
+      reasons,
+      recRu,
+      recEn,
+      latencyMs,
+      createdAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+    };
+
+    state.currentReport = report;
+    if (saveToHistory) {
+      state.history = [report, ...state.history.filter((h) => h.id !== report.id)].slice(0, 20);
+      saveJson(HISTORY_KEY, state.history);
+      renderBuyerHistory();
+    }
+    renderBuyerReport();
+    return report;
+  }
+
+  function verdictCssClass(verdict) {
+    if (verdict === "SCAM" || verdict === "BLOCK") return "badge-block";
+    if (verdict === "CAUTION" || verdict === "REVIEW") return "badge-review";
+    return "badge-approve";
+  }
+
+  function fillCssClass(verdict) {
+    if (verdict === "SCAM" || verdict === "BLOCK") return "fill-block";
+    if (verdict === "CAUTION" || verdict === "REVIEW") return "fill-review";
+    return "fill-approve";
+  }
+
+  function verdictDisplay(verdict, lang) {
+    const map = {
+      ru: {
+        SAFE: "Надёжно · SAFE",
+        CAUTION: "Осторожно · CAUTION",
+        SCAM: "Опасно · SCAM",
+        APPROVE: "Одобрено · APPROVE",
+        REVIEW: "Проверка · REVIEW",
+        BLOCK: "Блок · BLOCK",
+      },
+      en: {
+        SAFE: "Safe",
+        CAUTION: "Caution",
+        SCAM: "Scam Risk",
+        APPROVE: "Approve",
+        REVIEW: "Review",
+        BLOCK: "Block",
+      },
+    };
+    return (map[lang] && map[lang][verdict]) || verdict;
+  }
+
+  function renderBuyerReport() {
+    const rep = state.currentReport;
+    if (!rep) return;
+    const lang = state.lang;
+
+    document.getElementById("br-target-sub").textContent = `${rep.targetInput} (${rep.normalized})`;
+    document.getElementById("br-trust-score").textContent = String(rep.trustScore);
+    document.getElementById("br-platform-pill").textContent = rep.platform;
+    document.getElementById("br-latency-pill").textContent = `${rep.latencyMs.toFixed(2)} ms`;
+    document.getElementById("br-discount-val").textContent = `-${rep.discount.toFixed(0)}%`;
+    document.getElementById("br-ml-rule-val").textContent = `${rep.mlScore.toFixed(0)} / ${rep.ruleScore.toFixed(0)}`;
+    document.getElementById("br-complaints-val").textContent = String(rep.complaints);
+
+    const badge = document.getElementById("br-verdict-badge");
+    badge.textContent = verdictDisplay(rep.verdict, lang);
+    badge.className = "badge " + verdictCssClass(rep.verdict);
+
+    const bar = document.getElementById("br-trust-bar");
+    bar.style.width = `${rep.trustScore}%`;
+    bar.className = "progress-fill " + fillCssClass(rep.verdict);
+
+    // Overview pane
+    const ov = document.getElementById("br-overview-summary");
+    clearNode(ov);
+    const summaryLine =
+      lang === "ru"
+        ? `Цена продавца: ${rep.sellerPrice} ${rep.currency} при рыночной ${rep.marketPrice} ${rep.currency}. Возраст аккаунта: ${rep.age} дн., отзывов: ${rep.reviews}, рейтинг: ${rep.rating.toFixed(1)}.`
+        : `Seller price: ${rep.sellerPrice} ${rep.currency} vs market ${rep.marketPrice} ${rep.currency}. Account age: ${rep.age}d, reviews: ${rep.reviews}, rating: ${rep.rating.toFixed(1)}.`;
+    ov.appendChild(el("p", "card-subtitle", summaryLine));
+
+    const topFactors = rep.reasons.slice(0, 3);
+    if (topFactors.length === 0) {
+      ov.appendChild(
         el(
-          "span",
-          "mini-tag mini-tag-danger",
-          (lang === "ru" ? "Мимикрия: " : "Lookalike: ") + hostInfo.typosquatBrand
+          "div",
+          "empty-box",
+          lang === "ru" ? "Критических риск-факторов не выявлено." : "No elevated risk factors detected."
         )
       );
-    }
-  }
-
-  function renderStoreResult(hostInfo, score, verdict, factors) {
-    const lang = state.lang;
-    document.getElementById("sc-res-host").textContent = hostInfo.hostname || "—";
-    document.getElementById("sc-res-score").textContent = `${score.toFixed(1)} / 100`;
-
-    const badge = document.getElementById("sc-res-badge");
-    badge.textContent = VERDICT_LABELS[lang][verdict];
-    badge.className = "badge " + (verdict === "BLOCK" ? "badge-block" : verdict === "REVIEW" ? "badge-review" : "badge-approve");
-
-    const bar = document.getElementById("sc-res-bar");
-    bar.style.width = `${score}%`;
-    bar.className = "progress-fill " + (verdict === "BLOCK" ? "fill-block" : verdict === "REVIEW" ? "fill-review" : "fill-approve");
-
-    const list = document.getElementById("sc-res-factors");
-    clearNode(list);
-    if (factors.length === 0) {
-      list.appendChild(el("div", "empty-box", UI_TEXT[lang].scNoFactors));
     } else {
-      for (const f of factors) {
+      for (const r of topFactors) {
         const card = el("div", "factor-item");
         const head = el("div", "factor-head");
         const left = el("div", "factor-left");
-        left.appendChild(el("span", "source-tag", f.code));
-        left.appendChild(el("span", "factor-title", lang === "ru" ? f.titleRu : f.titleEn));
+        left.appendChild(el("span", r.source === "ML" ? "source-tag source-tag-ml" : "source-tag", r.source));
+        left.appendChild(el("span", "factor-title", lang === "ru" ? r.titleRu : r.titleEn));
         head.appendChild(left);
-        head.appendChild(el("span", "factor-impact mono", `+${f.impact}`));
+        head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
         card.appendChild(head);
-        card.appendChild(el("p", "factor-desc", lang === "ru" ? f.descRu : f.descEn));
-        list.appendChild(card);
+        ov.appendChild(card);
       }
     }
 
-    const stepsEl = document.getElementById("sc-res-steps");
+    // Details pane
+    const det = document.getElementById("br-factors-list");
+    clearNode(det);
+    if (rep.reasons.length === 0) {
+      det.appendChild(
+        el(
+          "div",
+          "empty-box",
+          lang === "ru" ? "Сработавших правил и ML-сигналов нет." : "No triggered rules or ML signals."
+        )
+      );
+    } else {
+      for (const r of rep.reasons) {
+        const card = el("div", "factor-item");
+        const head = el("div", "factor-head");
+        const left = el("div", "factor-left");
+        left.appendChild(el("span", r.source === "ML" ? "source-tag source-tag-ml" : "source-tag", r.source));
+        left.appendChild(el("span", "factor-title", lang === "ru" ? r.titleRu : r.titleEn));
+        head.appendChild(left);
+        head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
+        card.appendChild(head);
+        card.appendChild(el("p", "factor-desc", lang === "ru" ? r.descRu : r.descEn));
+        det.appendChild(card);
+      }
+    }
+
+    // Recs pane
+    const recsEl = document.getElementById("br-recs-list");
+    clearNode(recsEl);
+    for (const item of lang === "ru" ? rep.recRu : rep.recEn) {
+      recsEl.appendChild(el("li", "", item));
+    }
+  }
+
+  function renderBuyerHistory() {
+    const container = document.getElementById("buyer-history-list");
+    clearNode(container);
+    const lang = state.lang;
+    if (state.history.length === 0) {
+      container.appendChild(el("div", "empty-box", UI_TEXT[lang].bhHistEmpty));
+      return;
+    }
+    for (const item of state.history) {
+      const row = el("div", "history-row");
+      const left = el("div", "stack-sm");
+      left.appendChild(el("div", "host-readout mono", item.targetInput));
+      left.appendChild(el("div", "card-subtitle mono", `${item.platform} · ${item.createdAt}`));
+      const right = el("div", "trust-badge-row");
+      right.appendChild(el("span", "mini-tag mono", `${item.trustScore}/100`));
+      right.appendChild(el("span", "badge " + verdictCssClass(item.verdict), verdictDisplay(item.verdict, lang)));
+      row.appendChild(left);
+      row.appendChild(right);
+      row.addEventListener("click", () => {
+        state.currentReport = item;
+        renderBuyerReport();
+        switchTab("buyer-result");
+      });
+      container.appendChild(row);
+    }
+  }
+
+  /* ================= ADVANTAGES, STEPS, BLOG ================= */
+  const ADVANTAGES = [
+    { ruTitle: "Оценка за доли секунды", enTitle: "Sub-millisecond Scoring", ruDesc: "Гибридный движок объединяет ML-ансамбль и 7 правил.", enDesc: "Hybrid engine blends ML stumps with 7 deterministic rules." },
+    { ruTitle: "Защита от P2P-ловушек", enTitle: "P2P Trap Detection", ruDesc: "Выявляет требования перевода на личные карты без эскроу.", enDesc: "Flags direct personal card transfers lacking buyer protection." },
+    { ruTitle: "Сигналы сообщества", enTitle: "Community Complaints", ruDesc: "Повторные жалобы на продавца снижают индекс доверия.", enDesc: "Repeated scam reports escalate risk for the same seller." },
+    { ruTitle: "Без передачи карты", enTitle: "Zero Card Exposure", ruDesc: "Проверяются только публичные данные и условия сделки.", enDesc: "Only public seller signals and deal terms are analyzed." },
+  ];
+
+  const HOW_STEPS = [
+    { num: "01", ruTitle: "Укажите продавца", enTitle: "Enter Seller Target", ruDesc: "Вставьте URL сайта, никнейм Instagram или Telegram-канал.", enDesc: "Paste a storefront URL, Instagram handle, or Telegram shop." },
+    { num: "02", ruTitle: "Задайте условия сделки", enTitle: "Add Deal Signals", ruDesc: "Уточните цену, возраст профиля, отзывы и способ оплаты.", enDesc: "Specify price vs market, tenure, reviews, and payment type." },
+    { num: "03", ruTitle: "Получите Trust Score", enTitle: "Get Trust Score", ruDesc: "Оцените индекс доверия 0–100 и конкретные рекомендации.", enDesc: "Review the 0–100 Trust Score and actionable buyer steps." },
+  ];
+
+  const BLOG_ARTICLES = [
+    {
+      tag: "INSTAGRAM / TG",
+      ruTitle: "Почему скидка 60% на iPhone — почти всегда скам",
+      enTitle: "Why 60% Off Flagship Phones Is Almost Always a Scam",
+      ruBody: "Мошенники создают витрину за 2 дня, закупают таргет и просят 100% предоплату на карту дропа. Проверяйте возраст аккаунта, историю смен имени и никогда не переводите на карту физлица без осмотра.",
+      enBody: "Scam shops spin up in 48 hours, run targeted ads, and demand 100% P2P card prepayment. Inspect account age, rename history, and refuse off-platform transfers.",
+    },
+    {
+      tag: "P2P & ESCROW",
+      ruTitle: "Чарджбэк не работает при P2P-переводе",
+      enTitle: "Why Card Chargebacks Fail on P2P Transfers",
+      ruBody: "Когда вы переводите по номеру карты или телефона частному лицу, банк видит добровольный перевод, а не оплату товара. Всегда используйте официальный эквайринг с 3-D Secure или эскроу площадки.",
+      enBody: "Sending money directly to a personal card registers as a voluntary P2P transfer, voiding merchant chargeback rights. Always use official 3-DS checkout or platform escrow.",
+    },
+    {
+      tag: "PHISHING",
+      ruTitle: "Как распознать подмену домена (punycode и дефисы)",
+      enTitle: "Spotting Lookalike Domains (Punycode & Hyphens)",
+      ruBody: "Фишинговые клоны Wildberries, Ozon и Kaspi маскируются под официальные адреса через зоны .xyz/.top или символы xn--. Сверьте точный домен до ввода карты.",
+      enBody: "Phishing clones imitate major marketplaces using .xyz/.top TLDs or xn-- punycode characters. Verify the exact hostname before entering card details.",
+    },
+  ];
+
+  function renderBuyerStaticBlocks() {
+    const lang = state.lang;
+    const advEl = document.getElementById("bh-advantages");
+    clearNode(advEl);
+    for (const a of ADVANTAGES) {
+      const card = el("div", "adv-card");
+      card.appendChild(el("div", "card-title", lang === "ru" ? a.ruTitle : a.enTitle));
+      card.appendChild(el("div", "card-subtitle", lang === "ru" ? a.ruDesc : a.enDesc));
+      advEl.appendChild(card);
+    }
+
+    const stepsEl = document.getElementById("bh-steps");
     clearNode(stepsEl);
-    const steps = getStoreNextSteps(verdict, lang);
-    for (const s of steps) {
-      stepsEl.appendChild(el("li", "", s));
+    for (const s of HOW_STEPS) {
+      const card = el("div", "step-card");
+      card.appendChild(el("div", "step-num", s.num));
+      card.appendChild(el("div", "card-title", lang === "ru" ? s.ruTitle : s.enTitle));
+      card.appendChild(el("div", "card-subtitle", lang === "ru" ? s.ruDesc : s.enDesc));
+      stepsEl.appendChild(card);
+    }
+
+    const blogEl = document.getElementById("blog-articles-grid");
+    clearNode(blogEl);
+    for (const art of BLOG_ARTICLES) {
+      const card = el("article", "blog-card");
+      card.appendChild(el("span", "blog-tag", art.tag));
+      card.appendChild(el("h2", "card-title", lang === "ru" ? art.ruTitle : art.enTitle));
+      card.appendChild(el("p", "card-subtitle", lang === "ru" ? art.ruBody : art.enBody));
+      blogEl.appendChild(card);
     }
   }
 
-  function getStoreNextSteps(verdict, lang) {
-    if (verdict === "BLOCK") {
-      return lang === "ru"
-        ? [
-            "Не вводите данные основной карты и не делайте P2P-переводы.",
-            "Проверьте официальный домен бренда вручную через поисковую систему.",
-            "Если уже перевели средства — немедленно заблокируйте карту в банке.",
-          ]
-        : [
-            "Do not enter primary card credentials or send irreversible P2P/crypto transfers.",
-            "Navigate to the brand's official domain manually via trusted bookmarks.",
-            "If you already submitted card data, freeze the card with your issuer immediately.",
-          ];
-    }
-    if (verdict === "REVIEW") {
-      return lang === "ru"
-        ? [
-            "Проверьте ИНН/БИН продавца в государственном реестре юрлиц.",
-            "Используйте виртуальную карту с лимитом на одну покупку и 3-D Secure.",
-            "Изучите независимые отзывы старше 3 месяцев, а не отзывы на самом сайте.",
-          ]
-        : [
-            "Verify the seller's legal registration ID in an official business registry.",
-            "Pay only via a single-use virtual card with 3-D Secure enabled.",
-            "Check independent reviews older than 90 days outside the merchant's site.",
-          ];
-    }
-    return lang === "ru"
-      ? [
-          "Домен и платёжный сценарий соответствуют базовым критериям безопасности.",
-          "Подтверждайте списание только после проверки суммы и мерчанта в SMS/Push от банка.",
-        ]
-      : [
-          "Domain and checkout parameters match baseline trust criteria.",
-          "Still verify the exact merchant name and amount in your bank's 3-DS prompt.",
-        ];
-  }
-
-  /* ================= TAB 2: GUIDE ================= */
+  /* ================= 6-CATEGORY GUIDE ================= */
   const GUIDE_DATA = [
     {
       id: "marketplaces",
@@ -714,260 +982,110 @@
       titleEn: "Marketplaces (Wildberries, Ozon, Amazon, AliExpress)",
       descRu: "Главная угроза — фишинговые клоны в рекламе и увод оплаты в мессенджеры.",
       descEn: "Primary threats are lookalike phishing ads and off-platform payment links.",
-      safeRu: [
-        "Оплата проходит строго внутри официального приложения или точного домена.",
-        "Есть история карточки товара с реальными фото покупателей и рейтингом продавца.",
-        "Спор и возврат средств защищены эскроу-механизмом площадки.",
-      ],
-      safeEn: [
-        "Checkout stays strictly inside the official app or exact verified domain.",
-        "Listings show genuine buyer photo reviews and verified seller tenure.",
-        "Disputes and refunds are covered by marketplace escrow protection.",
-      ],
-      redRu: [
-        "Продавец просит перейти в WhatsApp/Telegram для «оформления скидки».",
-        "Ссылка ведёт на домен с лишним дефисом, словом `-pay` или зоной `.xyz`/`.shop`.",
-        "Товар продаётся вдвое дешевле рынка при условии 100% предоплаты по СБП/P2P.",
-      ],
-      redEn: [
-        "Seller asks to move to WhatsApp/Telegram to claim an extra discount.",
-        "URL contains hyphenated lookalike tokens like `-pay` or `.xyz`/`.shop`.",
-        "Item is priced 50%+ below market requiring off-platform P2P prepayment.",
-      ],
-      checklistRu: [
-        "Проверить точный домен в адресной строке (без punycode `xn--` и опечаток).",
-        "Убедиться, что форма оплаты открывается на шлюзе маркетплейса, а не по внешней ссылке.",
-        "Отклонить любые просьбы продавца оплатить доставку или бронь переводом на карту.",
-        "Сравнить цену с 3–5 другими продавцами на той же площадке.",
-      ],
-      checklistEn: [
-        "Verify exact domain spelling (no `xn--` punycode or brand typosquatting).",
-        "Confirm checkout stays inside the official marketplace gateway.",
-        "Refuse any request to pay delivery or deposit via direct card transfer.",
-        "Benchmark listing price against 3–5 competing sellers on the platform.",
-      ],
+      safeRu: ["Оплата строго внутри официального приложения или точного домена.", "Реальные отзывы с фото покупателей и история продавца.", "Споры защищены эскроу-механизмом площадки."],
+      safeEn: ["Checkout strictly inside official app or verified domain.", "Verified buyer photo reviews and seller tenure.", "Disputes covered by marketplace escrow."],
+      redRu: ["Увод в WhatsApp/Telegram для «скидки» или оплаты доставки.", "Домен с лишним дефисом, `-pay` или зоной `.xyz`/`.shop`.", "Требование 100% предоплаты на личную карту."],
+      redEn: ["Asks to move to WhatsApp/Telegram for an extra discount.", "Hyphenated lookalike URLs or `.xyz`/`.shop` domains.", "Demands 100% P2P card prepayment."],
+      checklistRu: ["Проверить точный домен (без `xn--` и опечаток).", "Убедиться, что оплата идёт через шлюз маркетплейса.", "Отклонить любые внешние ссылки на оплату доставки."],
+      checklistEn: ["Verify exact domain spelling (no `xn--` or typos).", "Confirm checkout stays inside marketplace gateway.", "Refuse external links for delivery fees."],
       rules: [
-        { code: "GEO_MISMATCH", ru: "Фишинговый шлюз часто работает с иностранного IP, отличного от страны карты.", en: "Phishing checkouts often host on foreign IPs mismatched with card country." },
-        { code: "NEW_DEVICE_FOREIGN_IP", ru: "Комбинация входа с нового устройства и несовпадающего IP усиливает скор.", en: "New device plus mismatched IP country elevates risk score." },
+        { code: "GEO_MISMATCH", ru: "Фишинговый шлюз часто работает с иностранного IP.", en: "Phishing checkouts often host on foreign IPs." },
+        { code: "SUSPICIOUS_TARGET_OR_PHOTOS", ru: "Мимикрия домена бренда выявляется автоматически.", en: "Brand typosquatting patterns are flagged automatically." },
       ],
     },
     {
       id: "electronics",
-      tabRu: "Электроника и техника",
-      tabEn: "Electronics & Tech",
+      tabRu: "Электроника",
+      tabEn: "Electronics",
       titleRu: "Интернет-магазины электроники и смартфонов",
       titleEn: "Electronics & Smartphone Retailers",
-      descRu: "Высокий средний чек делает технику любимой целью однодневных сайтов-приманок.",
-      descEn: "High ticket sizes make electronics a prime target for non-delivery scam sites.",
-      safeRu: [
-        "Домен старше 1 года, указаны ИНН/ОГРН/БИН, адрес шоурума и городской телефон.",
-        "Цена отличается от официального ритейла не более чем на 5–15%.",
-        "Принимается оплата картой с 3-D Secure или оплата после осмотра IMEI.",
-      ],
-      safeEn: [
-        "Domain older than 1 year with verifiable company ID and physical address.",
-        "Pricing is within 5–15% of authorized retail benchmarks.",
-        "Supports 3-D Secure card acquiring or payment after IMEI inspection.",
-      ],
-      redRu: [
-        "Флагманские смартфоны и ноутбуки со скидкой 50–70% «по акции таможни».",
-        "На сайте указан только обратный отсчёт таймера и форма перевода на карту.",
-        "Реквизиты юрлица на сайте принадлежат закрытой или чужой компании.",
-      ],
-      redEn: [
-        "Flagship phones or laptops discounted 50–70% under 'customs clearance'.",
-        "Urgency countdown timers paired with P2P card-to-card transfer instructions.",
-        "Published company registration belongs to an unrelated or dissolved business.",
-      ],
-      checklistRu: [
-        "Пробить ИНН/БИН компании и сверить дату регистрации с заявленным опытом работы.",
-        "Проверить возраст домена через WHOIS (опасно, если менее 30 дней).",
-        "Убедиться в наличии гарантийного обслуживания в авторизованном СЦ.",
-        "Не вносить предоплату за «растаможку» или «курьерскую бронь».",
-      ],
-      checklistEn: [
-        "Look up the business tax ID and compare incorporation date with site claims.",
-        "Check domain WHOIS registration age (high caution if under 30 days).",
-        "Confirm warranty terms and serial/IMEI verification policy.",
-        "Never prepay separate 'customs' or 'courier deposit' fees.",
-      ],
+      descRu: "Высокий чек делает технику частой приманкой однодневных сайтов.",
+      descEn: "High ticket sizes make electronics a top target for non-delivery scams.",
+      safeRu: ["Домен старше 1 года, указаны ИНН/БИН и адрес шоурума.", "Цена в пределах 5–15% от официального ритейла.", "Оплата с 3-D Secure или после проверки IMEI."],
+      safeEn: ["Domain older than 1 year with verifiable company ID.", "Pricing within 5–15% of authorized retail.", "Supports 3-DS acquiring or IMEI inspection."],
+      redRu: ["Флагманы со скидкой 50–70% «по акции конфиската».", "Таймер обратного отсчёта и перевод на карту физлица.", "Чужие или закрытые реквизиты юрлица."],
+      redEn: ["Flagships discounted 50–70% under 'customs clearance'.", "Countdown timers paired with P2P card instructions.", "Unrelated or dissolved company tax IDs."],
+      checklistRu: ["Проверить ИНН/БИН в государственном реестре.", "Пробить возраст домена (опасно < 30 дней).", "Не вносить предоплату за «растаможку»."],
+      checklistEn: ["Look up corporate tax ID in public registry.", "Verify domain registration age (< 30d is high risk).", "Never prepay separate customs fees."],
       rules: [
-        { code: "HIGH_AMOUNT_ANOMALY", ru: "Крупные чеки от $1200+ получают повышенный базовый вес риска.", en: "High-ticket transactions ($1200+) trigger amount anomaly scoring." },
-        { code: "NIGHT_HIGH_TICKET", ru: "Крупные списания в ночные часы (00:00–05:00) проверяются строже.", en: "High-ticket purchases during 00:00–05:00 receive extra scrutiny." },
+        { code: "PRICE_ANOMALY", ru: "Скидка 40–60%+ от рынка добавляет +22..+34 к риску.", en: "40–60%+ below market discount adds +22..+34 risk." },
+        { code: "HIGH_AMOUNT_ANOMALY", ru: "Чеки от $1200+ получают повышенный вес.", en: "Orders >= $1200 trigger amount anomaly." },
       ],
     },
     {
       id: "digital_goods",
-      tabRu: "Цифровые товары и игры",
-      tabEn: "Digital Goods & Gaming",
+      tabRu: "Цифровые товары",
+      tabEn: "Digital Goods",
       titleRu: "Цифровые ключи, подписки и игровой донат",
-      titleEn: "Digital Keys, Subscriptions & Gaming Top-Ups",
-      descRu: "Мгновенная доставка цифрового товара привлекает кардинг и подставные витрины.",
-      descEn: "Instant fulfillment makes digital goods vulnerable to card testing and fake key shops.",
-      safeRu: [
-        "Магазин является официальным дистрибьютором или работает через проверенный агрегатор.",
-        "Есть чёткие условия замены невалидного ключа и публичная служба поддержки.",
-        "Регион активации ключа (RU/KZ/Global) указан явно до оплаты.",
-      ],
-      safeEn: [
-        "Store is an authorized distributor or operates via a vetted payment aggregator.",
-        "Clear replacement policy for invalid keys and responsive support tickets.",
-        "Activation region restrictions are explicitly disclosed prior to checkout.",
-      ],
-      redRu: [
-        "Оплата только в криптовалюте или пополнение через сомнительные P2P-боты.",
-        "Регистрация на сайте проходит без подтверждения почты или с одноразовым email.",
-        "Обещание подарочных карт номиналом $100 за $25.",
-      ],
-      redEn: [
-        "Crypto-only checkout or unverified P2P top-up bots.",
-        "Account signup permits disposable emails with no verification.",
-        "Gift cards advertised at 60–75% below face value.",
-      ],
-      checklistRu: [
-        "Проверить магазин в списке официальных партнёров издателя.",
-        "Использовать отдельную виртуальную карту без привязки к основному счёту.",
-        "Сохранить скриншот лота с регионом активации и чек транзакции.",
-      ],
-      checklistEn: [
-        "Verify seller on the publisher's authorized reseller list.",
-        "Use an isolated virtual card with a strict spend cap.",
-        "Save screenshots of region terms and payment confirmation.",
-      ],
+      titleEn: "Digital Keys, Subscriptions & Gaming",
+      descRu: "Мгновенная выдача привлекает кардинг и подставные витрины.",
+      descEn: "Instant fulfillment attracts card testing and fake key sites.",
+      safeRu: ["Статус официального дистрибьютора.", "Ясная политика замены невалидного ключа.", "Чёткое указание региона активации."],
+      safeEn: ["Authorized publisher partner status.", "Clear replacement policy for invalid keys.", "Explicit activation region disclosure."],
+      redRu: ["Оплата только криптовалютой без возврата.", "Подарочные карты $100 за $25.", "Поддержка только через анонимный бот."],
+      redEn: ["Irreversible crypto-only checkout.", "$100 gift cards sold for $25.", "Support limited to anonymous bots."],
+      checklistRu: ["Сверить магазин со списком партнёров издателя.", "Использовать виртуальную карту с лимитом.", "Сохранить скриншот региона активации."],
+      checklistEn: ["Check publisher authorized reseller list.", "Use a capped virtual card.", "Save region terms screenshots."],
       rules: [
-        { code: "VELOCITY_SPIKE", ru: "Серия из 2–4+ попыток оплаты за 10 минут блокируется как перебор карт.", en: "2–4+ payment attempts within 10 minutes trigger card-testing velocity block." },
-        { code: "DISPOSABLE_EMAIL", ru: "Временные домены почты (tempmail, mailinator) автоматически добавляют риск.", en: "Disposable email domains automatically add rule penalty points." },
-        { code: "NEW_ACCOUNT_HIGH_RISK", ru: "Новый аккаунт (<= 7 дней) в категории digital_goods повышает риск.", en: "Fresh accounts (<= 7 days) buying digital_goods trigger elevated scrutiny." },
+        { code: "VELOCITY_SPIKE", ru: "Серия попыток оплаты за 10 минут блокируется.", en: "Rapid 10-minute payment bursts trigger block." },
+        { code: "DISPOSABLE_EMAIL", ru: "Временные почтовые домены повышают риск.", en: "Disposable inbox domains add risk penalty." },
       ],
     },
     {
       id: "social_commerce",
-      tabRu: "Instagram / Telegram",
+      tabRu: "Instagram / TG",
       tabEn: "Social Commerce",
-      titleRu: "Магазины в Instagram, TikTok и Telegram-каналах",
-      titleEn: "Instagram, TikTok & Telegram Storefronts",
-      descRu: "Отсутствие встроенного эквайринга переносит весь риск недоставки на покупателя.",
-      descEn: "Lack of native escrow shifts non-delivery risk directly onto buyers.",
-      safeRu: [
-        "У аккаунта есть привязанный официальный сайт с онлайн-кассой и чеком.",
-        "Отзывы представлены живыми отметками реальных профилей, а не скриншотами переписок.",
-        "Доступна оплата при получении (наложенный платёж / курьер с осмотром).",
-      ],
-      safeEn: [
-        "Profile links to an official website with registered fiscal receipt issuing.",
-        "Reviews feature real tagged buyer profiles rather than cropped chat screenshots.",
-        "Cash-on-delivery or inspect-before-pay courier option is available.",
-      ],
-      redRu: [
-        "Массовая смена старых названий аккаунта (видно в разделе «Информация об аккаунте»).",
-        "Закрытые комментарии под всеми публикациями и требование 100% предоплаты на карту.",
-        "Торопят с переводом фразами «последний размер, бронь только 15 минут».",
-      ],
-      redEn: [
-        "Frequent past username changes visible in profile history.",
-        "Comments disabled on all posts alongside 100% P2P prepayment demands.",
-        "High-pressure urgency ('last item, transfer within 15 minutes').",
-      ],
-      checklistRu: [
-        "Проверить историю переименований профиля и дату создания первой публикации.",
-        "Сделать обратный поиск по фото товара (часто воруют снимки у реальных брендов).",
-        "Отказаться от предоплаты, если продавец не готов отправить с описью вложения.",
-      ],
-      checklistEn: [
-        "Inspect account username change history and earliest post dates.",
-        "Run reverse image search on product photos to detect stolen catalog imagery.",
-        "Decline prepayment if seller refuses inspectable delivery.",
-      ],
+      titleRu: "Магазины в Instagram, TikTok и Telegram",
+      titleEn: "Instagram, TikTok & Telegram Shops",
+      descRu: "Отсутствие эскроу переносит риск недоставки на покупателя.",
+      descEn: "No native escrow shifts non-delivery risk to the buyer.",
+      safeRu: ["Есть сайт с онлайн-кассой и фискальным чеком.", "Живые отметки покупателей, а не скриншоты чатов.", "Возможен самовывоз или осмотр курьером."],
+      safeEn: ["Links to official site with fiscal receipts.", "Real tagged buyer posts rather than cropped chats.", "Supports pickup or inspect-on-delivery."],
+      redRu: ["Многократная смена старых названий аккаунта.", "Закрытые комментарии и 100% предоплата на карту.", "Давление фразами «бронь 15 минут»."],
+      redEn: ["Frequent past username changes.", "Comments disabled + 100% P2P prepayment.", "High-pressure 15-minute urgency."],
+      checklistRu: ["Проверить «Информацию об аккаунте» и историю ников.", "Сделать обратный поиск фото товара.", "Отказаться от P2P-предоплаты без осмотра."],
+      checklistEn: ["Check account username change history.", "Run reverse image search on product photos.", "Decline P2P prepayment without inspection."],
       rules: [
-        { code: "DISPOSABLE_EMAIL", ru: "При отсутствии корпоративного домена проверяется надёжность email.", en: "Evaluates email domain reputation when no corporate identity exists." },
-        { code: "GEO_MISMATCH", ru: "Несовпадение ГЕО получателя платежа и заявленного города доставки.", en: "Flags divergence between payment recipient country and claimed store location." },
+        { code: "PREPAYMENT_AND_NO_PICKUP", ru: "Предоплата без осмотра добавляет +25 баллов.", en: "Prepayment + no pickup adds +25 risk points." },
+        { code: "PERSONAL_CARD_TRANSFER", ru: "Перевод на личную карту добавляет +20 баллов.", en: "Personal card transfer adds +20 risk points." },
       ],
     },
     {
       id: "crypto_p2p",
       tabRu: "Крипто и P2P",
       tabEn: "Crypto & P2P",
-      titleRu: "Криптообменники, P2P-площадки и цифровые активы",
-      titleEn: "Crypto Exchanges, OTC Desks & P2P Platforms",
-      descRu: "Невозвратные транзакции и высокий риск треугольного P2P-фрода.",
-      descEn: "Irreversible settlement and elevated exposure to triangular P2P fraud.",
-      safeRu: [
-        "Сервис присутствует на проверенных мониторингах с многолетним депозитом и репутацией.",
-        "В P2P-сделке ФИО отправителя/получателя строго совпадает с верифицированным аккаунтом.",
-        "Протокол HTTPS, двухфакторная аутентификация и прозрачные комиссии до создания заявки.",
-      ],
-      safeEn: [
-        "Listed on established exchange monitors with multi-year track record.",
-        "P2P counterparty bank name strictly matches their KYC-verified profile.",
-        "Enforces HTTPS, 2FA, and transparent fee breakdown before order lock.",
-      ],
-      redRu: [
-        "Курс обмена выгоднее биржевого на 5–15% («арбитражная связка из Telegram»).",
-        "Просят перевести деньги третьему лицу или указать чужой комментарий к платежу.",
-        "Подмена домена через punycode или работа обменника с прямого IP-адреса.",
-      ],
-      redEn: [
-        "Exchange rate beats spot market by 5–15% ('guaranteed arbitrage script').",
-        "Asks to pay a third-party bank account not matching the verified trader.",
-        "Lookalike punycode domain or direct IP endpoint.",
-      ],
-      checklistRu: [
-        "Убедиться, что сделка идёт внутри эскроу биржи, а не в личных сообщениях.",
-        "Проверить совпадение реквизитов контрагента с профилем KYC.",
-        "Начинать первую операцию с минимальной тестовой суммы.",
-      ],
-      checklistEn: [
-        "Keep the entire order inside platform escrow, never move to external chats.",
-        "Confirm bank recipient details match the KYC-verified counterparty.",
-        "Run a minimal test amount before executing larger transfers.",
-      ],
+      titleRu: "Криптообменники и P2P-площадки",
+      titleEn: "Crypto Exchanges & P2P Desks",
+      descRu: "Невозвратные переводы и риск треугольного P2P-фрода.",
+      descEn: "Irreversible settlement and triangular P2P fraud risk.",
+      safeRu: ["Присутствие на проверенных мониторингах.", "ФИО карты в P2P совпадает с верифицированным профилем.", "HTTPS, 2FA и фиксированный курс до заявки."],
+      safeEn: ["Listed on established exchange monitors.", "P2P bank name matches KYC profile.", "HTTPS, 2FA, and transparent fee lock."],
+      redRu: ["Курс на 5–15% выгоднее рынка («арбитраж»).", "Просьба перевести третьему лицу.", "Работа с прямого IP или через punycode."],
+      redEn: ["Rate 5–15% above spot ('arbitrage').", "Asks to pay an unrelated third-party account.", "Direct IP host or punycode URL."],
+      checklistRu: ["Держать сделку строго внутри эскроу биржи.", "Сверить ФИО получателя с KYC контрагента.", "Проверить первую сумму минимальным тестом."],
+      checklistEn: ["Keep entire order inside exchange escrow.", "Verify recipient name matches KYC profile.", "Start with a minimal test transfer."],
       rules: [
-        { code: "NEW_ACCOUNT_HIGH_RISK", ru: "Аккаунты младше 7 дней в категории crypto_exchange сразу попадают под правило.", en: "Accounts <= 7 days old in crypto_exchange trigger immediate risk weight." },
-        { code: "NIGHT_HIGH_TICKET", ru: "Ночной крупный крипто-платёж даёт дополнительный сигнал фрода.", en: "Nighttime high-value crypto orders add rule penalty." },
-        { code: "HIGH_AMOUNT_ANOMALY", ru: "Операции от $1200+ автоматически увеличивают риск-скор.", en: "Orders >= $1200 automatically elevate the rule score." },
+        { code: "NEW_ACCOUNT_HIGH_RISK", ru: "Новые аккаунты в crypto_exchange строго фильтруются.", en: "Fresh accounts in crypto_exchange are flagged." },
+        { code: "NIGHT_HIGH_TICKET", ru: "Крупный ночной перевод добавляет риск.", en: "Nighttime high-ticket transfers add penalty." },
       ],
     },
     {
       id: "crossborder_saas",
       tabRu: "Бутики и SaaS",
       tabEn: "Cross-Border & SaaS",
-      titleRu: "Зарубежные интернет-магазины, бренды и SaaS-сервисы",
-      titleEn: "Cross-Border Boutiques & SaaS Subscriptions",
-      descRu: "Трансграничные покупки требуют контроля автосписаний, валютной конвертации и адреса.",
-      descEn: "Cross-border payments require monitoring recurring billing, FX markup, and domain trust.",
-      safeRu: [
-        "Понятная страница управления подпиской и отменой автопродления в 1–2 клика.",
-        "Указаны юридический адрес компании, политика возврата (Refund Policy) и VAT/налоги.",
-        "Оплата проходит через известные международные шлюзы (Stripe, Adyen, Paddle).",
-      ],
-      safeEn: [
-        "Clear self-serve subscription management and 1-click cancellation.",
-        "Published company address, refund policy, and explicit tax/VAT breakdown.",
-        "Checkout powered by reputable global processors (Stripe, Adyen, Paddle).",
-      ],
-      redRu: [
-        "Пробный период за $1, скрывающий ежемесячное списание $79 мелким шрифтом.",
-        "Дизайн бутика скопирован у люксового бренда, а домен зарегистрирован неделю назад.",
-        "Несоответствие валюты счёта и страны, указанной в контактах компании.",
-      ],
-      redEn: [
-        "$1 trial hiding an $79/month recurring subscription in fine print.",
-        "Luxury boutique template cloned onto a 1-week-old domain.",
-        "Billing currency and legal entity country conflict with claimed origin.",
-      ],
-      checklistRu: [
-        "Использовать виртуальную карту с ежемесячным лимитом для новых SaaS-триалов.",
-        "Прочитать условия отмены подписки и возврата (Refund Policy) до привязки карты.",
-        "Проверить реальную стоимость доставки и таможенных пошлин для зарубежных заказов.",
-      ],
-      checklistEn: [
-        "Use a virtual card with a monthly spend cap for unfamiliar SaaS trials.",
-        "Review cancellation and refund policy before authorizing recurring billing.",
-        "Confirm international shipping fees and import duties prior to checkout.",
-      ],
+      titleRu: "Зарубежные бутики и SaaS-подписки",
+      titleEn: "Cross-Border Boutiques & SaaS",
+      descRu: "Контроль автосписаний, валютной конвертации и юрисдикции.",
+      descEn: "Watch for hidden recurring billing and cloned storefronts.",
+      safeRu: ["Прозрачная отмена подписки в 1–2 клика.", "Указаны адрес компании, VAT и Refund Policy.", "Оплата через Stripe, Adyen, Paddle."],
+      safeEn: ["1-click subscription cancellation.", "Published address, VAT, and Refund Policy.", "Powered by Stripe, Adyen, or Paddle."],
+      redRu: ["Триал за $1, скрывающий списание $79/мес.", "Шаблон люкс-бренда на свежем домене.", "Несовпадение валюты и страны компании."],
+      redEn: ["$1 trial hiding $79/month recurring fee.", "Luxury template cloned onto a 1-week domain.", "Currency and entity country mismatch."],
+      checklistRu: ["Привязывать виртуальную карту с лимитом.", "Прочитать Refund Policy до оплаты.", "Проверить условия таможенных сборов."],
+      checklistEn: ["Use a capped virtual card for trials.", "Read Refund Policy before authorizing.", "Confirm international duties upfront."],
       rules: [
-        { code: "GEO_MISMATCH", ru: "Оценивает расхождение между страной карты и IP покупателя (включая VPN).", en: "Measures card country vs shopper IP divergence (including VPN anomalies)." },
-        { code: "NEW_DEVICE_FOREIGN_IP", ru: "Покупка с нового устройства из зарубежной сети повышает вероятность ручной проверки.", en: "New device from a foreign IP network raises likelihood of REVIEW." },
+        { code: "GEO_MISMATCH", ru: "Расхождение страны карты и IP покупателя.", en: "Card country vs shopper IP divergence." },
+        { code: "NEW_DEVICE_FOREIGN_IP", ru: "Новое устройство с иностранного IP.", en: "New device on foreign IP network." },
       ],
     },
   ];
@@ -977,11 +1095,7 @@
     clearNode(container);
     const lang = state.lang;
     for (const cat of GUIDE_DATA) {
-      const btn = el(
-        "button",
-        "cat-pill" + (cat.id === state.activeGuideCat ? " is-active" : ""),
-        lang === "ru" ? cat.tabRu : cat.tabEn
-      );
+      const btn = el("button", "cat-pill" + (cat.id === state.activeGuideCat ? " is-active" : ""), lang === "ru" ? cat.tabRu : cat.tabEn);
       btn.type = "button";
       btn.addEventListener("click", () => {
         state.activeGuideCat = cat.id;
@@ -1001,15 +1115,11 @@
 
     const safeList = document.getElementById("guide-safe-list");
     clearNode(safeList);
-    for (const item of lang === "ru" ? cat.safeRu : cat.safeEn) {
-      safeList.appendChild(el("li", "", item));
-    }
+    for (const item of lang === "ru" ? cat.safeRu : cat.safeEn) safeList.appendChild(el("li", "", item));
 
     const redList = document.getElementById("guide-red-list");
     clearNode(redList);
-    for (const item of lang === "ru" ? cat.redRu : cat.redEn) {
-      redList.appendChild(el("li", "", item));
-    }
+    for (const item of lang === "ru" ? cat.redRu : cat.redEn) redList.appendChild(el("li", "", item));
 
     const items = lang === "ru" ? cat.checklistRu : cat.checklistEn;
     const checkedMap = state.checklist[cat.id] || {};
@@ -1020,7 +1130,6 @@
     items.forEach((labelText, idx) => {
       const isChecked = Boolean(checkedMap[idx]);
       if (isChecked) doneCount += 1;
-
       const row = el("label", "check-row" + (isChecked ? " is-checked" : ""));
       const cb = document.createElement("input");
       cb.type = "checkbox";
@@ -1028,7 +1137,7 @@
       cb.addEventListener("change", () => {
         if (!state.checklist[cat.id]) state.checklist[cat.id] = {};
         state.checklist[cat.id][idx] = cb.checked;
-        saveChecklist();
+        saveJson(CHECKLIST_KEY, state.checklist);
         renderGuideContent();
       });
       row.appendChild(cb);
@@ -1048,7 +1157,7 @@
     }
   }
 
-  /* ================= TAB 3: LIVE RISK SCORER ================= */
+  /* ================= SELLER MODE ENGINE ================= */
   const TX_CATEGORIES = [
     { value: "retail", ru: "Ритейл", en: "Retail" },
     { value: "saas", ru: "SaaS-подписки", en: "SaaS" },
@@ -1065,109 +1174,33 @@
       id: "legit",
       ru: "1. Обычная покупка",
       en: "1. Legitimate Purchase",
-      data: {
-        amount: "84.50",
-        currency: "USD",
-        category: "retail",
-        email: "claire.bennett@gmail.com",
-        cardCountry: "US",
-        ip: "172.58.12.44",
-        ipCountry: "US",
-        age: "420",
-        hour: "14",
-        velocity: "0",
-        newDevice: false,
-      },
+      data: { amount: "84.50", currency: "USD", category: "retail", email: "claire.bennett@gmail.com", cardCountry: "US", ip: "172.58.12.44", ipCountry: "US", age: "420", hour: "14", velocity: "0", newDevice: false },
     },
     {
       id: "geo_dev",
       ru: "2. Чужой IP + новое устройство",
       en: "2. Geo Mismatch + New Device",
-      data: {
-        amount: "620.00",
-        currency: "USD",
-        category: "electronics",
-        email: "m.kuznetsov@yandex.ru",
-        cardCountry: "KZ",
-        ip: "185.220.101.14",
-        ipCountry: "DE",
-        age: "45",
-        hour: "16",
-        velocity: "1",
-        newDevice: true,
-      },
+      data: { amount: "620.00", currency: "USD", category: "electronics", email: "m.kuznetsov@yandex.ru", cardCountry: "KZ", ip: "185.220.101.14", ipCountry: "DE", age: "45", hour: "16", velocity: "1", newDevice: true },
     },
     {
       id: "velocity",
       ru: "3. Атака подбором карт",
       en: "3. Velocity Card Testing",
-      data: {
-        amount: "240.00",
-        currency: "USD",
-        category: "digital_goods",
-        email: "cardtest88@mailinator.com",
-        cardCountry: "GB",
-        ip: "91.198.174.192",
-        ipCountry: "NL",
-        age: "2",
-        hour: "11",
-        velocity: "5",
-        newDevice: true,
-      },
+      data: { amount: "240.00", currency: "USD", category: "digital_goods", email: "cardtest88@mailinator.com", cardCountry: "GB", ip: "91.198.174.192", ipCountry: "NL", age: "2", hour: "11", velocity: "5", newDevice: true },
     },
     {
       id: "crypto_night",
       ru: "4. Крупный крипто-платёж ночью",
       en: "4. High-Ticket Crypto Night",
-      data: {
-        amount: "2450.00",
-        currency: "USD",
-        category: "crypto_exchange",
-        email: "fastdrop@tempmail.com",
-        cardCountry: "US",
-        ip: "45.134.26.78",
-        ipCountry: "RU",
-        age: "1",
-        hour: "3",
-        velocity: "2",
-        newDevice: true,
-      },
+      data: { amount: "2450.00", currency: "USD", category: "crypto_exchange", email: "fastdrop@tempmail.com", cardCountry: "US", ip: "45.134.26.78", ipCountry: "RU", age: "1", hour: "3", velocity: "2", newDevice: true },
     },
   ];
 
-  const CURRENCY_RATES = {
-    USD: 1.0,
-    EUR: 1.08,
-    GBP: 1.27,
-    KZT: 0.0021,
-    RUB: 0.011,
-    KGS: 0.0115,
-  };
-
+  const CURRENCY_RATES = { USD: 1.0, EUR: 1.08, GBP: 1.27, KZT: 0.0021, RUB: 0.011, KGS: 0.0115 };
   const HIGH_RISK_CATS = ["crypto_exchange", "digital_goods", "electronics", "gaming"];
-  const DISPOSABLE_DOMAINS = [
-    "tempmail.com",
-    "10minutemail.com",
-    "guerrillamail.com",
-    "mailinator.com",
-    "yopmail.com",
-    "trashmail.com",
-    "throwaway.email",
-    "dispostable.com",
-    "sharklasers.com",
-    "getnada.com",
-  ];
-
-  function isDisposableEmail(email) {
-    const idx = email.indexOf("@");
-    if (idx === -1) return false;
-    const domain = email.slice(idx + 1).trim().toLowerCase();
-    return DISPOSABLE_DOMAINS.includes(domain);
-  }
 
   function scoreTransactionClientSide() {
     const start = performance.now();
-
     const amount = Math.max(0, parseFloat(document.getElementById("tx-amount").value) || 0);
     const currency = (document.getElementById("tx-currency").value || "USD").toUpperCase();
     const category = document.getElementById("tx-category").value || "retail";
@@ -1185,163 +1218,61 @@
     const isHighRiskCat = HIGH_RISK_CATS.includes(category);
     const disposableEmail = isDisposableEmail(email);
 
-    // 7 deterministic VeriFlow rules
     const ruleReasons = [];
     let ruleScore = 0;
 
     if (geoMismatch) {
       ruleScore += 25;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 25,
-        titleRu: "Несовпадение ГЕО (карта / IP)",
-        titleEn: "Card & IP Geo Mismatch",
-        descRu: `Страна карты (${cardCountry}) отличается от страны IP (${ipCountry}).`,
-        descEn: `Card country (${cardCountry}) differs from IP country (${ipCountry}).`,
-      });
+      ruleReasons.push({ source: "RULE", impact: 25, titleRu: "Несовпадение ГЕО (карта / IP)", titleEn: "Card & IP Geo Mismatch", descRu: `Карта (${cardCountry}) vs IP (${ipCountry}).`, descEn: `Card (${cardCountry}) vs IP (${ipCountry}).` });
     }
     if (velocity >= 2) {
       const impact = velocity >= 4 ? 50 : 35;
       ruleScore += impact;
-      ruleReasons.push({
-        source: "RULE",
-        impact,
-        titleRu: "Всплеск частоты операций (Velocity)",
-        titleEn: "Velocity Spike (10m Window)",
-        descRu: `Зафиксировано ${velocity} операций за 10 минут (порог >= 2).`,
-        descEn: `${velocity} attempts within 10 minutes exceeded velocity threshold.`,
-      });
+      ruleReasons.push({ source: "RULE", impact, titleRu: "Всплеск частоты операций (Velocity)", titleEn: "Velocity Spike (10m Window)", descRu: `${velocity} попыток за 10 минут.`, descEn: `${velocity} attempts within 10 minutes.` });
     }
     if (amountUsd >= 1200) {
       ruleScore += 25;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 25,
-        titleRu: "Аномально высокая сумма",
-        titleEn: "High Amount Anomaly",
-        descRu: `Эквивалент $${amountUsd.toFixed(2)} USD превышает порог $1200.`,
-        descEn: `Transaction value $${amountUsd.toFixed(2)} USD exceeds $1200 threshold.`,
-      });
+      ruleReasons.push({ source: "RULE", impact: 25, titleRu: "Аномально высокая сумма", titleEn: "High Amount Anomaly", descRu: `Эквивалент $${amountUsd.toFixed(2)} USD >= $1200.`, descEn: `Value $${amountUsd.toFixed(2)} USD >= $1200.` });
     }
     if (accountAge <= 7 && isHighRiskCat) {
       ruleScore += 20;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 20,
-        titleRu: "Новый аккаунт в рисковой категории",
-        titleEn: "New Account in High-Risk Category",
-        descRu: `Возраст аккаунта ${accountAge} дн. в категории ${category}.`,
-        descEn: `Account age (${accountAge}d) purchasing in ${category}.`,
-      });
+      ruleReasons.push({ source: "RULE", impact: 20, titleRu: "Новый аккаунт в рисковой категории", titleEn: "New Account in High-Risk Category", descRu: `Возраст ${accountAge} дн. (${category}).`, descEn: `Tenure ${accountAge}d (${category}).` });
     }
     if (isNewDevice && geoMismatch) {
       ruleScore += 20;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 20,
-        titleRu: "Новое устройство с зарубежного IP",
-        titleEn: "New Device on Foreign IP",
-        descRu: "Одновременное появление нового устройства и несовпадения ГЕО.",
-        descEn: "First-seen device combined with cross-border IP mismatch.",
-      });
+      ruleReasons.push({ source: "RULE", impact: 20, titleRu: "Новое устройство с зарубежного IP", titleEn: "New Device on Foreign IP", descRu: "Новое устройство + ГЕО-несовпадение.", descEn: "New device + foreign IP mismatch." });
     }
     if (disposableEmail) {
       ruleScore += 20;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 20,
-        titleRu: "Одноразовый email-адрес",
-        titleEn: "Disposable Email Domain",
-        descRu: "Почтовый домен относится к сервисам временной почты.",
-        descEn: "Customer email belongs to a known disposable inbox provider.",
-      });
+      ruleReasons.push({ source: "RULE", impact: 20, titleRu: "Одноразовый email-адрес", titleEn: "Disposable Email Domain", descRu: "Домен временной почты.", descEn: "Disposable inbox provider." });
     }
     if (isNight && amountUsd >= 400) {
       ruleScore += 15;
-      ruleReasons.push({
-        source: "RULE",
-        impact: 15,
-        titleRu: "Крупная ночная транзакция",
-        titleEn: "Nighttime High-Ticket Purchase",
-        descRu: `Операция в ${hour}:00 на сумму $${amountUsd.toFixed(2)} USD.`,
-        descEn: `Purchase at ${hour}:00 UTC for $${amountUsd.toFixed(2)} USD.`,
-      });
+      ruleReasons.push({ source: "RULE", impact: 15, titleRu: "Крупная ночная транзакция", titleEn: "Nighttime High-Ticket Purchase", descRu: `Время ${hour}:00, сумма $${amountUsd.toFixed(2)}.`, descEn: `Hour ${hour}:00, amount $${amountUsd.toFixed(2)}.` });
     }
     ruleScore = Math.min(100, ruleScore);
 
-    // Client-side calibrated 8-feature logistic/stump ML ensemble mirror
     const mlContribs = [
-      {
-        val: geoMismatch ? 1.35 : -0.35,
-        titleRu: "ML: Сетевое отклонение (ГЕО)",
-        titleEn: "ML: Network Geo Divergence",
-        descRu: "Ансамбль выделил географическую аномалию между эмитентом и IP.",
-        descEn: "Ensemble detected elevated probability from card-to-IP country gap.",
-      },
-      {
-        val: velocity >= 3 ? 1.65 : velocity >= 1 ? 0.45 : -0.4,
-        titleRu: "ML: Паттерн серийной активности",
-        titleEn: "ML: Burst Velocity Pattern",
-        descRu: "Частота попыток в 10-минутном окне сдвигает скор в зону риска.",
-        descEn: "10-minute transaction burst shifts stump ensemble toward fraud.",
-      },
-      {
-        val: amountUsd >= 1000 ? 0.95 : amountUsd >= 400 ? 0.35 : -0.25,
-        titleRu: "ML: Размер чека относительно профиля",
-        titleEn: "ML: Ticket Size Deviation",
-        descRu: "Сумма операции в USD повышает взвешенный логит модели.",
-        descEn: "Normalized USD amount increases blended logistic regression score.",
-      },
-      {
-        val: accountAge <= 7 ? 0.9 : accountAge <= 30 ? 0.3 : -0.45,
-        titleRu: "ML: Недостаточная история аккаунта",
-        titleEn: "ML: Thin Account Tenure",
-        descRu: "Малый возраст учётной записи коррелирует с риском возвратов.",
-        descEn: "Short account tenure raises predicted fraud probability.",
-      },
-      {
-        val: (isNewDevice ? 0.55 : -0.2) + (isHighRiskCat ? 0.45 : -0.15) + (disposableEmail ? 0.85 : 0) + (isNight ? 0.35 : 0),
-        titleRu: "ML: Поведенческий и почтовый профиль",
-        titleEn: "ML: Device, Category & Email Signal",
-        descRu: "Совокупность признака нового устройства, категории, ночного часа и домена email.",
-        descEn: "Combined contribution of new device, vertical, night hour, and email domain.",
-      },
+      { val: geoMismatch ? 1.35 : -0.35, titleRu: "ML: Сетевое отклонение (ГЕО)", titleEn: "ML: Network Geo Divergence", descRu: "Географическая аномалия между картой и IP.", descEn: "Card-to-IP country gap." },
+      { val: velocity >= 3 ? 1.65 : velocity >= 1 ? 0.45 : -0.4, titleRu: "ML: Паттерн серийной активности", titleEn: "ML: Burst Velocity Pattern", descRu: "Серия попыток в 10-минутном окне.", descEn: "10-minute transaction burst." },
+      { val: amountUsd >= 1000 ? 0.95 : amountUsd >= 400 ? 0.35 : -0.25, titleRu: "ML: Размер чека", titleEn: "ML: Ticket Size Deviation", descRu: "Нормализованная сумма в USD.", descEn: "Normalized USD amount." },
+      { val: accountAge <= 7 ? 0.9 : accountAge <= 30 ? 0.3 : -0.45, titleRu: "ML: Малый возраст аккаунта", titleEn: "ML: Thin Account Tenure", descRu: "Недостаточная история профиля.", descEn: "Short account tenure." },
     ];
-
     const logit = mlContribs.reduce((acc, c) => acc + c.val, -1.35);
-    const mlProb = 1 / (1 + Math.exp(-logit));
-    const mlScore = Math.min(100, Math.max(0, mlProb * 100));
+    const mlScore = Math.min(100, Math.max(0, (1 / (1 + Math.exp(-logit))) * 100));
 
     const mlReasons = mlContribs
       .filter((c) => c.val > 0.25)
       .sort((a, b) => b.val - a.val)
       .slice(0, 2)
-      .map((c) => ({
-        source: "ML",
-        impact: Number((c.val * 14.5).toFixed(1)),
-        titleRu: c.titleRu,
-        titleEn: c.titleEn,
-        descRu: c.descRu,
-        descEn: c.descEn,
-      }));
+      .map((c) => ({ source: "ML", impact: Number((c.val * 14.5).toFixed(1)), titleRu: c.titleRu, titleEn: c.titleEn, descRu: c.descRu, descEn: c.descEn }));
 
-    // Exact VeriFlow blend & critical floor from backend/src/engine/scorer.rs
-    const mlWeight = 0.55;
-    const ruleWeight = 0.45;
-    const reviewThreshold = 35;
-    const blockThreshold = 70;
-
-    const rawScore = Math.min(100, Math.max(0, mlScore * mlWeight + ruleScore * ruleWeight));
-    const riskScore =
-      ruleScore >= 75 || mlScore >= 88
-        ? Math.min(100, Math.max(rawScore, blockThreshold))
-        : rawScore;
-
-    const verdict = riskScore >= blockThreshold ? "BLOCK" : riskScore >= reviewThreshold ? "REVIEW" : "APPROVE";
+    const rawScore = Math.min(100, Math.max(0, mlScore * 0.55 + ruleScore * 0.45));
+    const riskScore = ruleScore >= 75 || mlScore >= 88 ? Math.min(100, Math.max(rawScore, 70)) : rawScore;
+    const verdict = riskScore >= 70 ? "BLOCK" : riskScore >= 35 ? "REVIEW" : "APPROVE";
 
     const allReasons = [...ruleReasons, ...mlReasons].sort((a, b) => b.impact - a.impact);
     const latencyMs = Math.max(0.05, performance.now() - start);
-
     renderTxResult({ amountUsd, mlScore, ruleScore, riskScore, verdict, reasons: allReasons, latencyMs });
   }
 
@@ -1354,12 +1285,12 @@
     document.getElementById("tx-res-latency").textContent = `${res.latencyMs.toFixed(2)} ms`;
 
     const badge = document.getElementById("tx-res-badge");
-    badge.textContent = VERDICT_LABELS[lang][res.verdict];
-    badge.className = "badge " + (res.verdict === "BLOCK" ? "badge-block" : res.verdict === "REVIEW" ? "badge-review" : "badge-approve");
+    badge.textContent = verdictDisplay(res.verdict, lang);
+    badge.className = "badge " + verdictCssClass(res.verdict);
 
     const bar = document.getElementById("tx-res-bar");
     bar.style.width = `${res.riskScore}%`;
-    bar.className = "progress-fill " + (res.verdict === "BLOCK" ? "fill-block" : res.verdict === "REVIEW" ? "fill-review" : "fill-approve");
+    bar.className = "progress-fill " + fillCssClass(res.verdict);
 
     const list = document.getElementById("tx-res-factors");
     clearNode(list);
@@ -1367,7 +1298,6 @@
       list.appendChild(el("div", "empty-box", UI_TEXT[lang].txNoFactors));
       return;
     }
-
     for (const r of res.reasons) {
       const card = el("div", "factor-item");
       const head = el("div", "factor-head");
@@ -1393,24 +1323,16 @@
       useIpBtn.disabled = true;
       return;
     }
-
     statusPill.textContent = "Connecting...";
-    statusPill.className = "status-pill mono";
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
     try {
-      const resp = await fetch("http://127.0.0.1:8000/api/v1/network/ip", {
-        signal: controller.signal,
-      });
+      const resp = await fetch("http://127.0.0.1:8000/api/v1/network/ip", { signal: controller.signal });
       clearTimeout(timer);
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
       state.backendConnected = true;
-      state.backendIp = {
-        ip: String(data.ip || "127.0.0.1"),
-        country_code: String(data.country_code || "LOCAL"),
-      };
+      state.backendIp = { ip: String(data.ip || "127.0.0.1"), country_code: String(data.country_code || "LOCAL") };
       statusPill.textContent = `Connected (${state.backendIp.ip} · ${state.backendIp.country_code})`;
       statusPill.className = "status-pill mono is-online";
       useIpBtn.disabled = false;
@@ -1424,33 +1346,94 @@
     }
   }
 
-  /* ================= TAB 4: ARCHITECTURE & TEAM ================= */
+  /* ================= IP GUARD DEMO ================= */
+  function renderTrustedIps() {
+    const box = document.getElementById("ipg-trusted-list");
+    clearNode(box);
+    const lang = state.lang;
+    state.trustedIps.forEach((ip) => {
+      const row = el("div", "trusted-ip-row");
+      row.appendChild(el("span", "mono", ip));
+      const btn = el("button", "btn-ghost", lang === "ru" ? "Отозвать" : "Revoke");
+      btn.type = "button";
+      btn.disabled = state.trustedIps.length <= 1;
+      btn.addEventListener("click", () => {
+        if (state.trustedIps.length <= 1) return;
+        state.trustedIps = state.trustedIps.filter((item) => item !== ip);
+        renderTrustedIps();
+      });
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  }
+
+  function simulateIpGuardLogin() {
+    const ip = document.getElementById("ipg-ip-input").value.trim();
+    const country = document.getElementById("ipg-country-input").value.trim().toUpperCase() || "UN";
+    const statusBox = document.getElementById("ipg-status-box");
+    const challengeBox = document.getElementById("ipg-challenge-box");
+    const lang = state.lang;
+
+    if (!ip) return;
+    if (state.trustedIps.includes(ip)) {
+      state.activeChallenge = null;
+      challengeBox.classList.add("is-hidden");
+      statusBox.textContent =
+        lang === "ru"
+          ? `AUTHENTICATED: IP ${ip} (${country}) найден в списке trusted_ips. Вход разрешён.`
+          : `AUTHENTICATED: IP ${ip} (${country}) is in trusted_ips. Login granted.`;
+      statusBox.className = "subpanel subpanel-safe safe-text mono";
+    } else {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      state.activeChallenge = { ip, country, code };
+      statusBox.textContent =
+        lang === "ru"
+          ? `IP_CONFIRMATION_REQUIRED: Незнакомый IP ${ip} (${country}) заблокирован до подтверждения.`
+          : `IP_CONFIRMATION_REQUIRED: Unfamiliar IP ${ip} (${country}) blocked pending 6-digit code.`;
+      statusBox.className = "subpanel subpanel-risk risk-text mono";
+      document.getElementById("ipg-challenge-desc").textContent =
+        lang === "ru"
+          ? `Отправлен 6-значный код подтверждения для IP ${ip} (${country}) на a***@veriflow.io.`
+          : `Sent a 6-digit confirmation code for IP ${ip} (${country}) to a***@veriflow.io.`;
+      document.getElementById("ipg-demo-code").textContent =
+        (lang === "ru" ? "Демо-код безопасности: " : "Demo security hint code: ") + code;
+      document.getElementById("ipg-code-input").value = "";
+      challengeBox.classList.remove("is-hidden");
+    }
+  }
+
+  function verifyIpChallenge() {
+    if (!state.activeChallenge) return;
+    const entered = document.getElementById("ipg-code-input").value.trim();
+    const statusBox = document.getElementById("ipg-status-box");
+    const challengeBox = document.getElementById("ipg-challenge-box");
+    const lang = state.lang;
+
+    if (entered !== state.activeChallenge.code) {
+      statusBox.textContent = lang === "ru" ? "Неверный 6-значный код подтверждения." : "Invalid 6-digit verification code.";
+      return;
+    }
+    if (!state.trustedIps.includes(state.activeChallenge.ip)) {
+      state.trustedIps.push(state.activeChallenge.ip);
+    }
+    const confirmedIp = state.activeChallenge.ip;
+    state.activeChallenge = null;
+    challengeBox.classList.add("is-hidden");
+    statusBox.textContent =
+      lang === "ru"
+        ? `VERIFIED: IP ${confirmedIp} добавлен в trusted_ips. Сессия активирована.`
+        : `VERIFIED: IP ${confirmedIp} added to trusted_ips. Session authenticated.`;
+    statusBox.className = "subpanel subpanel-safe safe-text mono";
+    renderTrustedIps();
+  }
+
+  /* ================= ARCH & TEAM ================= */
   const STACK_ROWS = [
-    {
-      layerRu: "Backend API",
-      layerEn: "Backend API",
-      tech: "Rust · Axum 0.7 · Tokio · Tower-HTTP CORS",
-    },
-    {
-      layerRu: "TLS и сеть",
-      layerEn: "TLS & Networking",
-      tech: "Reqwest 0.12 · Rustls-TLS (zero OpenSSL / zero C deps)",
-    },
-    {
-      layerRu: "ML + Rule Engine",
-      layerEn: "ML + Rule Engine",
-      tech: "24 Decision Stumps + Logistic Regression · 7 Rules · < 1 ms",
-    },
-    {
-      layerRu: "Frontend SPA",
-      layerEn: "Frontend SPA",
-      tech: "Leptos 0.6 (CSR) · WebAssembly · Tailwind CSS",
-    },
-    {
-      layerRu: "Auth и БД",
-      layerEn: "Auth & Database",
-      tech: "Firebase Identity Toolkit REST · Cloud Firestore REST v1",
-    },
+    { layerRu: "Backend API", layerEn: "Backend API", tech: "Rust · Axum 0.7 · Tokio · Tower-HTTP CORS" },
+    { layerRu: "TLS и сеть", layerEn: "TLS & Networking", tech: "Reqwest 0.12 · Rustls-TLS (zero C deps)" },
+    { layerRu: "ML + Dual Engines", layerEn: "ML + Dual Engines", tech: "Buyer + Seller Engines · 24 Stumps + Logistic Regression" },
+    { layerRu: "Frontend SPA", layerEn: "Frontend SPA", tech: "Leptos 0.6 (CSR) · WebAssembly · PWA manifest.json" },
+    { layerRu: "Auth, IP Guard & DB", layerEn: "Auth, IP Guard & DB", tech: "Firebase Auth REST · Cloud Firestore REST v1" },
   ];
 
   const TEAM_ROSTER = [
@@ -1483,50 +1466,123 @@
     }
   }
 
-  /* ================= POPULATE SELECTS & PRESETS ================= */
+  /* ================= NAVIGATION & SHELL ================= */
+  function renderGatewayPoints() {
+    const pts = GATEWAY_POINTS[state.lang];
+    const bList = document.getElementById("gw-buyer-points");
+    const sList = document.getElementById("gw-seller-points");
+    clearNode(bList);
+    clearNode(sList);
+    for (const p of pts.buyer) bList.appendChild(el("li", "", p));
+    for (const p of pts.seller) sList.appendChild(el("li", "", p));
+  }
+
+  function renderNav() {
+    const role = state.role || "buyer";
+    const items = NAV_BY_ROLE[role];
+    const lang = state.lang;
+
+    const desktopNav = document.getElementById("desktop-nav");
+    const mobileNav = document.getElementById("mobile-nav");
+    clearNode(desktopNav);
+    clearNode(mobileNav);
+
+    for (const item of items) {
+      const label = lang === "ru" ? item.ru : item.en;
+      const dBtn = el("button", "nav-tab" + (state.activeTab === item.id ? " is-active" : ""), label);
+      dBtn.type = "button";
+      dBtn.addEventListener("click", () => switchTab(item.id));
+      desktopNav.appendChild(dBtn);
+
+      const mBtn = el("button", "mobile-nav-btn" + (state.activeTab === item.id ? " is-active" : ""), label);
+      mBtn.type = "button";
+      mBtn.addEventListener("click", () => switchTab(item.id));
+      mobileNav.appendChild(mBtn);
+    }
+
+    document.getElementById("nav-role-badge").textContent =
+      role === "buyer"
+        ? lang === "ru"
+          ? "Режим Покупателя"
+          : "Buyer Mode"
+        : lang === "ru"
+        ? "Режим Продавца"
+        : "Seller Mode";
+  }
+
+  function switchTab(tabId) {
+    state.activeTab = tabId;
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.classList.toggle("is-active", panel.id === "panel-" + tabId);
+    });
+    renderNav();
+  }
+
+  function enterRole(role) {
+    state.role = role;
+    saveVisitRole(role);
+    document.getElementById("role-gateway").classList.add("is-hidden");
+    document.getElementById("app-shell").classList.remove("is-hidden");
+    switchTab(role === "buyer" ? "buyer-home" : "seller-scorer");
+  }
+
+  function openRoleGateway() {
+    state.role = null;
+    saveVisitRole(null);
+    document.getElementById("app-shell").classList.add("is-hidden");
+    document.getElementById("role-gateway").classList.remove("is-hidden");
+  }
+
   function populateSelect(selectId, options) {
     const select = document.getElementById(selectId);
     const prev = select.value;
     clearNode(select);
-    const lang = state.lang;
     for (const opt of options) {
       const o = document.createElement("option");
       o.value = opt.value;
-      o.textContent = lang === "ru" ? opt.ru : opt.en;
+      o.textContent = state.lang === "ru" ? opt.ru : opt.en;
       select.appendChild(o);
     }
-    if (prev && options.some((o) => o.value === prev)) {
-      select.value = prev;
-    }
+    if (prev && options.some((o) => o.value === prev)) select.value = prev;
   }
 
-  function renderStorePresets() {
-    const container = document.getElementById("store-presets");
-    clearNode(container);
-    const lang = state.lang;
-    for (const preset of STORE_PRESETS) {
-      const btn = el("button", "preset-btn", lang === "ru" ? preset.ru : preset.en);
+  function renderBuyerPresets() {
+    const box = document.getElementById("buyer-presets");
+    clearNode(box);
+    for (const preset of BUYER_PRESETS) {
+      const btn = el("button", "preset-btn", state.lang === "ru" ? preset.ru : preset.en);
       btn.type = "button";
       btn.addEventListener("click", () => {
-        document.getElementById("sc-url").value = preset.data.url;
-        document.getElementById("sc-category").value = preset.data.category;
-        document.getElementById("sc-age").value = preset.data.age;
-        document.getElementById("sc-payment").value = preset.data.payment;
-        document.getElementById("sc-price").value = preset.data.price;
-        document.getElementById("sc-legal").value = preset.data.legal;
-        document.getElementById("sc-geo").value = preset.data.geo;
-        evaluateStore();
+        state.platform = preset.platform;
+        document.querySelectorAll(".platform-chip").forEach((c) => {
+          c.classList.toggle("is-active", c.getAttribute("data-platform") === preset.platform);
+        });
+        const d = preset.data;
+        document.getElementById("bc-target").value = d.target;
+        document.getElementById("bc-seller-price").value = d.sellerPrice;
+        document.getElementById("bc-market-price").value = d.marketPrice;
+        document.getElementById("bc-currency").value = d.currency;
+        document.getElementById("bc-age").value = d.age;
+        document.getElementById("bc-reviews").value = d.reviews;
+        document.getElementById("bc-rating").value = d.rating;
+        document.getElementById("bc-email").value = d.email;
+        document.getElementById("bc-prepay").checked = d.prepay;
+        document.getElementById("bc-no-pickup").checked = d.noPickup;
+        document.getElementById("bc-personal-card").checked = d.personalCard;
+        document.getElementById("bc-stock-photos").checked = d.stockPhotos;
+        renderBuyerTargetHints();
+        evaluateBuyerCheck(true);
+        switchTab("buyer-result");
       });
-      container.appendChild(btn);
+      box.appendChild(btn);
     }
   }
 
   function renderTxPresets() {
     const container = document.getElementById("tx-presets");
     clearNode(container);
-    const lang = state.lang;
     for (const preset of TX_PRESETS) {
-      const btn = el("button", "preset-btn", lang === "ru" ? preset.ru : preset.en);
+      const btn = el("button", "preset-btn", state.lang === "ru" ? preset.ru : preset.en);
       btn.type = "button";
       btn.addEventListener("click", () => {
         const d = preset.data;
@@ -1561,60 +1617,99 @@
       btn.classList.toggle("is-active", btn.getAttribute("data-lang") === state.lang);
     });
 
-    populateSelect("sc-category", STORE_OPTIONS.category);
-    populateSelect("sc-age", STORE_OPTIONS.age);
-    populateSelect("sc-payment", STORE_OPTIONS.payment);
-    populateSelect("sc-price", STORE_OPTIONS.price);
-    populateSelect("sc-legal", STORE_OPTIONS.legal);
-    populateSelect("sc-geo", STORE_OPTIONS.geo);
+    renderGatewayPoints();
     populateSelect("tx-category", TX_CATEGORIES);
-
-    renderStorePresets();
-    renderTxPresets();
+    renderBuyerPresets();
+    renderBuyerStaticBlocks();
+    renderBuyerTargetHints();
     renderGuideCategories();
     renderGuideContent();
+    renderBuyerHistory();
+    renderTxPresets();
+    renderTrustedIps();
     renderArchAndTeam();
-    evaluateStore();
+    renderNav();
+    if (state.currentReport) renderBuyerReport();
     scoreTransactionClientSide();
   }
 
-  function switchTab(tabId) {
-    state.activeTab = tabId;
-    document.querySelectorAll(".nav-tab").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tabId);
-    });
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.classList.toggle("is-active", panel.id === "panel-" + tabId);
-    });
-  }
-
   function init() {
-    document.querySelectorAll(".nav-tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
-    });
-
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const nextLang = btn.getAttribute("data-lang") === "en" ? "en" : "ru";
-        state.lang = nextLang;
-        saveLang(nextLang);
+        state.lang = btn.getAttribute("data-lang") === "en" ? "en" : "ru";
+        saveLang(state.lang);
         applyTranslations();
       });
     });
 
-    document.getElementById("store-checker-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      evaluateStore();
+    document.getElementById("btn-enter-buyer").addEventListener("click", () => enterRole("buyer"));
+    document.getElementById("btn-enter-seller").addEventListener("click", () => enterRole("seller"));
+    document.getElementById("btn-switch-role").addEventListener("click", openRoleGateway);
+
+    document.querySelectorAll(".platform-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.platform = chip.getAttribute("data-platform") || "instagram";
+        document.querySelectorAll(".platform-chip").forEach((c) => {
+          c.classList.toggle("is-active", c === chip);
+        });
+      });
     });
 
-    document.getElementById("sc-url").addEventListener("input", evaluateStore);
-    ["sc-category", "sc-age", "sc-payment", "sc-price", "sc-legal", "sc-geo"].forEach((id) => {
-      document.getElementById(id).addEventListener("change", evaluateStore);
+    document.getElementById("bc-toggle-details").addEventListener("click", () => {
+      state.detailsOpen = !state.detailsOpen;
+      document.getElementById("bc-deal-details").classList.toggle("is-hidden", !state.detailsOpen);
+    });
+
+    document.getElementById("bc-target").addEventListener("input", renderBuyerTargetHints);
+
+    document.getElementById("buyer-check-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      evaluateBuyerCheck(true);
+      switchTab("buyer-result");
+    });
+
+    document.getElementById("btn-back-buyer-home").addEventListener("click", () => switchTab("buyer-home"));
+    document.getElementById("btn-open-guide-from-home").addEventListener("click", () => switchTab("buyer-guide"));
+    document.getElementById("btn-blog-to-seller").addEventListener("click", () => enterRole("seller"));
+
+    document.querySelectorAll("[data-result-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.getAttribute("data-result-tab");
+        state.activeResultTab = tab;
+        document.querySelectorAll("[data-result-tab]").forEach((b) => {
+          b.classList.toggle("is-active", b.getAttribute("data-result-tab") === tab);
+        });
+        document.querySelectorAll(".subtab-pane").forEach((p) => {
+          p.classList.toggle("is-active", p.id === "br-pane-" + tab);
+        });
+      });
+    });
+
+    document.getElementById("btn-report-scam").addEventListener("click", () => {
+      if (!state.currentReport) return;
+      const norm = state.currentReport.normalized;
+      state.complaints[norm] = Number(state.complaints[norm] || 0) + 1;
+      saveJson(COMPLAINTS_KEY, state.complaints);
+      evaluateBuyerCheck(true);
+    });
+
+    document.getElementById("btn-confirm-trust").addEventListener("click", () => {
+      if (!state.currentReport) return;
+      const norm = state.currentReport.normalized;
+      state.complaints[norm] = Math.max(0, Number(state.complaints[norm] || 0) - 1);
+      saveJson(COMPLAINTS_KEY, state.complaints);
+      evaluateBuyerCheck(true);
+    });
+
+    document.getElementById("btn-clear-buyer-history").addEventListener("click", () => {
+      state.history = [];
+      saveJson(HISTORY_KEY, []);
+      renderBuyerHistory();
     });
 
     document.getElementById("guide-reset-btn").addEventListener("click", () => {
       delete state.checklist[state.activeGuideCat];
-      saveChecklist();
+      saveJson(CHECKLIST_KEY, state.checklist);
       renderGuideContent();
     });
 
@@ -1635,7 +1730,27 @@
       }
     });
 
+    document.getElementById("ipg-btn-trusted").addEventListener("click", () => {
+      document.getElementById("ipg-ip-input").value = state.trustedIps[0] || "194.152.38.14";
+      document.getElementById("ipg-country-input").value = "KG";
+    });
+
+    document.getElementById("ipg-btn-unknown").addEventListener("click", () => {
+      document.getElementById("ipg-ip-input").value = "185.220.101.14";
+      document.getElementById("ipg-country-input").value = "DE";
+    });
+
+    document.getElementById("ipg-check-btn").addEventListener("click", simulateIpGuardLogin);
+    document.getElementById("ipg-verify-btn").addEventListener("click", verifyIpChallenge);
+
     applyTranslations();
+    evaluateBuyerCheck(false);
+
+    if (state.role) {
+      enterRole(state.role);
+    } else {
+      openRoleGateway();
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);
