@@ -4,6 +4,11 @@
 
 VeriFlow оценивает платёжные операции на основе гибридного движка — сочетания ML-модели на чистом Rust и конфигурируемого набора правил — и предоставляет оператору веб-консоль на WebAssembly для разбора инцидентов, симуляции сценариев и аудита сессий.
 
+## Ссылки
+
+- **GitHub Repository:** https://github.com/CilaNim/veriflow-rust
+- **GitHub Pages (Store Verification Portal & Guide):** https://cilanim.github.io/veriflow-rust/
+
 ---
 
 ## Архитектура

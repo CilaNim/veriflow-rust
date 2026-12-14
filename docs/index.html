@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFlow — Портал проверки магазинов и антифрод-скоринг</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">VF</div>
+        <div class="brand-text">
+          <div class="brand-name">VeriFlow</div>
+          <div class="brand-sub" data-i18n="brandSubtitle">Проверка магазинов и антифрод</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button type="button" class="nav-tab is-active" data-tab="checker" data-i18n="tabChecker">Проверка магазина</button>
+        <button type="button" class="nav-tab" data-tab="guide" data-i18n="tabGuide">Гайд по магазинам</button>
+        <button type="button" class="nav-tab" data-tab="scorer" data-i18n="tabScorer">Симулятор скоринга</button>
+        <button type="button" class="nav-tab" data-tab="arch" data-i18n="tabArch">Архитектура и команда</button>
+      </nav>
+
+      <div class="lang-switch" role="group" aria-label="Language switcher">
+        <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: STORE CHECKER -->
+    <section id="panel-checker" class="tab-panel is-active">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title" data-i18n="checkerTitle">Проверка интернет-магазина перед оплатой</h1>
+          <p class="page-subtitle" data-i18n="checkerSubtitle">Оценка домена, возраста сайта, способов оплаты, ценовых аномалий и совпадения ГЕО.</p>
+        </div>
+      </div>
+
+      <div class="card presets-card">
+        <div class="field-label uppercase-label" data-i18n="checkerPresetsLabel">Быстрые сценарии проверки</div>
+        <div class="presets-row" id="store-presets"></div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card form-card">
+          <form id="store-checker-form" class="stack-md">
+            <div class="field-group">
+              <label class="field-label" for="sc-url" data-i18n="scUrlLabel">URL или домен магазина</label>
+              <input
+                id="sc-url"
+                type="text"
+                class="input mono"
+                value="https://www.ozon.ru"
+                placeholder="https://example-shop.com"
+                autocomplete="off"
+              />
+              <div class="hint-row" id="sc-parsed-host"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label" for="sc-category" data-i18n="scCategoryLabel">Категория магазина</label>
+                <select id="sc-category" class="input"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sc-age" data-i18n="scAgeLabel">Возраст домена</label>
+                <select id="sc-age" class="input"></select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label" for="sc-payment" data-i18n="scPaymentLabel">Способ оплаты</label>
+                <select id="sc-payment" class="input"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sc-price" data-i18n="scPriceLabel">Ценовая аномалия</label>
+                <select id="sc-price" class="input"></select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label" for="sc-legal" data-i18n="scLegalLabel">Юрлицо и контакты</label>
+                <select id="sc-legal" class="input"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sc-geo" data-i18n="scGeoLabel">Совпадение ГЕО</label>
+                <select id="sc-geo" class="input"></select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary full-width" data-i18n="scSubmitBtn">Проверить магазин</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-top">
+            <div>
+              <div class="field-label uppercase-label" data-i18n="scResultTitle">Результат оценки магазина</div>
+              <div class="mono host-readout" id="sc-res-host">—</div>
+            </div>
+            <span id="sc-res-badge" class="badge badge-approve">APPROVE</span>
+          </div>
+
+          <div class="score-summary">
+            <div class="score-kpi">
+              <span class="kpi-label" data-i18n="scRiskScoreLabel">Индекс риска</span>
+              <span id="sc-res-score" class="kpi-value mono">0.0 / 100</span>
+            </div>
+            <div class="progress-track">
+              <div id="sc-res-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="section-mini-title" data-i18n="scFactorsTitle">Выявленные факторы</div>
+            <div id="sc-res-factors" class="factors-list"></div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="section-mini-title" data-i18n="scNextStepsTitle">Рекомендуемые действия</div>
+            <ul id="sc-res-steps" class="steps-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: STORE VERIFICATION GUIDE -->
+    <section id="panel-guide" class="tab-panel">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title" data-i18n="guideTitle">Гайд по проверке категорий магазинов</h1>
+          <p class="page-subtitle" data-i18n="guideSubtitle">Признаки надёжности, красные флаги, чек-лист покупателя и связь с правилами VeriFlow.</p>
+        </div>
+      </div>
+
+      <div class="category-pills" id="guide-categories"></div>
+
+      <div class="guide-layout">
+        <div class="card stack-md">
+          <div class="guide-header">
+            <div>
+              <h2 id="guide-cat-title" class="card-title"></h2>
+              <p id="guide-cat-desc" class="card-subtitle"></p>
+            </div>
+            <div class="checklist-counter mono" id="guide-progress">0 / 0</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="subpanel subpanel-safe">
+              <div class="subpanel-title safe-text" data-i18n="guideSafeTitle">Признаки надёжного магазина</div>
+              <ul id="guide-safe-list" class="bullet-list"></ul>
+            </div>
+            <div class="subpanel subpanel-risk">
+              <div class="subpanel-title risk-text" data-i18n="guideRedTitle">Красные флаги</div>
+              <ul id="guide-red-list" class="bullet-list"></ul>
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="checklist-bar-head">
+              <span class="section-mini-title" data-i18n="guideChecklistTitle">Интерактивный чек-лист перед оплатой</span>
+              <button type="button" id="guide-reset-btn" class="btn-ghost" data-i18n="guideResetBtn">Сбросить</button>
+            </div>
+            <div id="guide-checklist" class="checklist-items"></div>
+          </div>
+        </div>
+
+        <div class="card stack-md">
+          <div class="section-mini-title" data-i18n="guideRulesTitle">Связанные правила VeriFlow</div>
+          <p class="card-subtitle" data-i18n="guideRulesDesc">Какие детерминированные правила и ML-признаки срабатывают при риске в этой категории.</p>
+          <div id="guide-rules-list" class="rules-map-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE RISK SCORER -->
+    <section id="panel-scorer" class="tab-panel">
+      <div class="section-head head-row">
+        <div>
+          <h1 class="page-title" data-i18n="scorerTitle">Симулятор гибридного скоринга</h1>
+          <p class="page-subtitle" data-i18n="scorerSubtitle">Клиентская копия 8 ML-признаков и 7 правил VeriFlow с реальным замером времени.</p>
+        </div>
+
+        <div class="backend-connect">
+          <label class="toggle-inline">
+            <input type="checkbox" id="backend-toggle" />
+            <span data-i18n="scorerBackendToggle">Подключить локальный Rust-бэкенд (127.0.0.1:8000)</span>
+          </label>
+          <span id="backend-status" class="status-pill mono">Offline</span>
+        </div>
+      </div>
+
+      <div class="card presets-card">
+        <div class="field-label uppercase-label" data-i18n="scorerPresetsLabel">Сценарии транзакций</div>
+        <div class="presets-row" id="tx-presets"></div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card form-card">
+          <form id="tx-scorer-form" class="stack-md">
+            <div class="grid-3">
+              <div class="field-group">
+                <label class="field-label" for="tx-amount" data-i18n="txAmount">Сумма</label>
+                <input id="tx-amount" type="number" step="0.01" min="0.01" class="input mono" value="84.50" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-currency" data-i18n="txCurrency">Валюта</label>
+                <select id="tx-currency" class="input mono">
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
+                  <option value="KZT">KZT</option>
+                  <option value="RUB">RUB</option>
+                  <option value="KGS">KGS</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-category" data-i18n="txCategory">Категория мерчанта</label>
+                <select id="tx-category" class="input"></select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label" for="tx-email" data-i18n="txEmail">Email покупателя</label>
+                <input id="tx-email" type="email" class="input" value="claire.bennett@gmail.com" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-card-country" data-i18n="txCardCountry">Страна карты</label>
+                <input id="tx-card-country" type="text" maxlength="4" class="input mono uppercase" value="US" />
+              </div>
+            </div>
+
+            <div class="grid-3 align-end">
+              <div class="field-group">
+                <label class="field-label" for="tx-ip" data-i18n="txIpAddress">IP-адрес</label>
+                <input id="tx-ip" type="text" class="input mono" value="172.58.12.44" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-ip-country" data-i18n="txIpCountry">Страна IP</label>
+                <input id="tx-ip-country" type="text" maxlength="8" class="input mono uppercase" value="US" />
+              </div>
+              <div class="field-group">
+                <button type="button" id="tx-use-my-ip" class="btn-secondary full-width" data-i18n="txUseMyIp" disabled>Подставить мой IP</button>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="field-group">
+                <label class="field-label" for="tx-age" data-i18n="txAccountAge">Возраст аккаунта (дн.)</label>
+                <input id="tx-age" type="number" min="0" class="input mono" value="420" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-hour" data-i18n="txHour">Час операции (0-23)</label>
+                <input id="tx-hour" type="number" min="0" max="23" class="input mono" value="14" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tx-velocity" data-i18n="txVelocity">Частота (10 мин)</label>
+                <input id="tx-velocity" type="number" min="0" max="50" class="input mono" value="0" />
+              </div>
+            </div>
+
+            <label class="toggle-inline">
+              <input type="checkbox" id="tx-new-device" />
+              <span data-i18n="txNewDevice">Новое устройство (is_new_device)</span>
+            </label>
+
+            <button type="submit" class="btn-primary full-width" data-i18n="txSubmitBtn">Рассчитать риск-скор</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-top">
+            <div>
+              <div class="field-label uppercase-label" data-i18n="txResultTitle">Вердикт гибридного движка</div>
+              <div id="tx-res-usd" class="mono host-readout">$84.50 USD</div>
+            </div>
+            <span id="tx-res-badge" class="badge badge-approve">APPROVE</span>
+          </div>
+
+          <div class="kpi-grid-4">
+            <div class="mini-kpi">
+              <span class="kpi-label" data-i18n="txKpiFinal">Итоговый риск</span>
+              <span id="tx-res-final" class="mini-kpi-val mono">0.0</span>
+            </div>
+            <div class="mini-kpi">
+              <span class="kpi-label">ML Score</span>
+              <span id="tx-res-ml" class="mini-kpi-val mono">0.0</span>
+            </div>
+            <div class="mini-kpi">
+              <span class="kpi-label">Rule Score</span>
+              <span id="tx-res-rule" class="mini-kpi-val mono">0.0</span>
+            </div>
+            <div class="mini-kpi">
+              <span class="kpi-label" data-i18n="txKpiLatency">Задержка</span>
+              <span id="tx-res-latency" class="mini-kpi-val mono">0.00 ms</span>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="tx-res-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="section-mini-title" data-i18n="txFactorsTitle">Факторы решения (ML + Rules)</div>
+            <div id="tx-res-factors" class="factors-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ARCHITECTURE & TEAM -->
+    <section id="panel-arch" class="tab-panel">
+      <div class="section-head head-row">
+        <div>
+          <h1 class="page-title" data-i18n="archTitle">Архитектура VeriFlow и команда</h1>
+          <p class="page-subtitle" data-i18n="archSubtitle">Полный стек на Rust без C-зависимостей: Axum, Tokio, Rustls, Leptos WASM и Cloud Firestore REST.</p>
+        </div>
+        <a
+          class="btn-primary link-btn"
+          href="https://github.com/CilaNim/veriflow-rust"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="archRepoBtn"
+        >Открыть репозиторий GitHub</a>
+      </div>
+
+      <div class="grid-2">
+        <div class="card stack-md">
+          <h2 class="card-title" data-i18n="archStackTitle">Технологический стек (100% Rust)</h2>
+          <div class="stack-table" id="arch-stack-list"></div>
+        </div>
+
+        <div class="card stack-md">
+          <h2 class="card-title" data-i18n="archQuickstartTitle">Локальный запуск</h2>
+          <p class="card-subtitle" data-i18n="archQuickstartDesc">Клонируйте репозиторий и запустите backend API и WASM-фронтенд.</p>
+          <pre class="code-block mono">git clone https://github.com/CilaNim/veriflow-rust.git
+cd veriflow-rust
+cp backend/.env.example backend/.env
+cargo run --manifest-path backend/Cargo.toml
+trunk serve --manifest-path frontend/Cargo.toml</pre>
+        </div>
+      </div>
+
+      <div class="card stack-md">
+        <h2 class="card-title" data-i18n="archTeamTitle">Команда проекта</h2>
+        <div class="team-grid" id="arch-team-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span class="mono">VeriFlow · Rust Full-Stack Anti-Fraud</span>
+      <a href="https://github.com/CilaNim/veriflow-rust" target="_blank" rel="noopener noreferrer" class="footer-link mono">github.com/CilaNim/veriflow-rust</a>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
