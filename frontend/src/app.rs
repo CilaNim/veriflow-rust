@@ -4,9 +4,10 @@ use uuid::Uuid;
 
 use crate::api;
 use crate::components::{
-    ActivityView, AuthView, BuyerBlogView, BuyerHistoryView, BuyerHomeView, BuyerResultView,
-    ConsentModal, IpVerifyView, Navbar, RoleGatewayView, SecurityView, SellerDashboardView,
-    SellerSettingsView, SellerSimulatorView, TransactionDrawer,
+    ActivityView, AuthView, BuyerBlogView, BuyerHistoryView, BuyerHomeView, BuyerNavbar,
+    BuyerResultView, ConsentModal, IpVerifyView, RoleGatewayView, SecurityView,
+    SellerIntegrationsView, SellerLayout, SellerManualReviewView, SellerOverviewView,
+    SellerRulesView, SellerTransactionsView, TransactionDrawer,
 };
 use crate::i18n::Lang;
 use crate::types::{
@@ -46,8 +47,12 @@ pub enum AppPage {
     BuyerResult,
     BuyerHistory,
     BuyerBlog,
-    SellerDashboard,
-    SellerSimulator,
+    SellerOverview,
+    SellerTransactions,
+    SellerManualReview,
+    SellerRules,
+    SellerAnalytics,
+    SellerIntegrations,
     SellerSettings,
     Activity,
     Security,
@@ -60,8 +65,12 @@ impl AppPage {
             AppPage::BuyerResult => "buyer_result",
             AppPage::BuyerHistory => "buyer_history",
             AppPage::BuyerBlog => "buyer_blog",
-            AppPage::SellerDashboard => "seller_dashboard",
-            AppPage::SellerSimulator => "seller_simulator",
+            AppPage::SellerOverview => "seller_overview",
+            AppPage::SellerTransactions => "seller_transactions",
+            AppPage::SellerManualReview => "seller_manual_review",
+            AppPage::SellerRules => "seller_rules",
+            AppPage::SellerAnalytics => "seller_analytics",
+            AppPage::SellerIntegrations => "seller_integrations",
             AppPage::SellerSettings => "seller_settings",
             AppPage::Activity => "activity",
             AppPage::Security => "security",
@@ -98,6 +107,8 @@ pub struct AppContext {
     pub current_ip: RwSignal<NetworkIpResponse>,
     pub selected_buyer_check: RwSignal<Option<BuyerCheckRecord>>,
     pub selected_tx: RwSignal<Option<TransactionRecord>>,
+    pub selected_manual_tx: RwSignal<Option<TransactionRecord>>,
+    pub show_seller_sim: RwSignal<bool>,
     pub refresh_tick: RwSignal<u64>,
 }
 
@@ -117,9 +128,11 @@ impl AppContext {
         let _ = SessionStorage::set(STORAGE_VISIT_ROLE_KEY, role_str);
         self.active_page.set(match role {
             UserRole::Buyer => AppPage::BuyerHome,
-            UserRole::Seller => AppPage::SellerDashboard,
+            UserRole::Seller => AppPage::SellerOverview,
         });
         self.selected_tx.set(None);
+        self.selected_manual_tx.set(None);
+        self.show_seller_sim.set(false);
 
         if let Some(mut auth) = self.session.get_untracked() {
             auth.user.preferred_role = role_str.to_string();
@@ -144,6 +157,14 @@ impl AppContext {
         SessionStorage::delete(STORAGE_VISIT_ROLE_KEY);
         self.role_selected.set(None);
         self.selected_tx.set(None);
+        self.selected_manual_tx.set(None);
+        self.show_seller_sim.set(false);
+    }
+
+    pub fn open_manual_review(&self, tx: TransactionRecord) {
+        self.selected_tx.set(None);
+        self.selected_manual_tx.set(Some(tx));
+        self.navigate(AppPage::SellerManualReview);
     }
 
     pub fn set_session(&self, auth: Option<AuthResponse>) {
@@ -155,7 +176,9 @@ impl AppContext {
             None => {
                 LocalStorage::delete(STORAGE_SESSION_KEY);
                 self.selected_tx.set(None);
+                self.selected_manual_tx.set(None);
                 self.selected_buyer_check.set(None);
+                self.show_seller_sim.set(false);
             }
         }
         self.session.set(auth);
@@ -209,10 +232,12 @@ impl AppContext {
         self.session.set(None);
         self.pending_ip_challenge.set(None);
         self.selected_tx.set(None);
+        self.selected_manual_tx.set(None);
         self.selected_buyer_check.set(None);
+        self.show_seller_sim.set(false);
         self.consent.set(SessionConsent::Unset);
         let default_page = match self.role_selected.get_untracked() {
-            Some(UserRole::Seller) => AppPage::SellerDashboard,
+            Some(UserRole::Seller) => AppPage::SellerOverview,
             _ => AppPage::BuyerHome,
         };
         self.active_page.set(default_page);
@@ -243,7 +268,7 @@ fn load_initial_session() -> Option<AuthResponse> {
 pub fn App() -> impl IntoView {
     let initial_role = load_initial_visit_role();
     let initial_page = match initial_role {
-        Some(UserRole::Seller) => AppPage::SellerDashboard,
+        Some(UserRole::Seller) => AppPage::SellerOverview,
         _ => AppPage::BuyerHome,
     };
 
@@ -258,6 +283,8 @@ pub fn App() -> impl IntoView {
         current_ip: create_rw_signal(NetworkIpResponse::default()),
         selected_buyer_check: create_rw_signal(None),
         selected_tx: create_rw_signal(None),
+        selected_manual_tx: create_rw_signal(None),
+        show_seller_sim: create_rw_signal(false),
         refresh_tick: create_rw_signal(0),
     };
 
@@ -307,22 +334,38 @@ pub fn App() -> impl IntoView {
                         </Show>
                     }
                 >
-                    <div class="min-h-screen flex flex-col">
-                        <Navbar />
-                        <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
-                            {move || match ctx.active_page.get() {
-                                AppPage::BuyerHome => view! { <BuyerHomeView /> }.into_view(),
-                                AppPage::BuyerResult => view! { <BuyerResultView /> }.into_view(),
-                                AppPage::BuyerHistory => view! { <BuyerHistoryView /> }.into_view(),
-                                AppPage::BuyerBlog => view! { <BuyerBlogView /> }.into_view(),
-                                AppPage::SellerDashboard => view! { <SellerDashboardView /> }.into_view(),
-                                AppPage::SellerSimulator => view! { <SellerSimulatorView /> }.into_view(),
-                                AppPage::SellerSettings => view! { <SellerSettingsView /> }.into_view(),
-                                AppPage::Activity => view! { <ActivityView /> }.into_view(),
-                                AppPage::Security => view! { <SecurityView /> }.into_view(),
-                            }}
-                        </main>
-                    </div>
+                    {move || match ctx.role_selected.get() {
+                        Some(UserRole::Seller) => view! {
+                            <SellerLayout>
+                                {move || match ctx.active_page.get() {
+                                    AppPage::SellerOverview => view! { <SellerOverviewView /> }.into_view(),
+                                    AppPage::SellerTransactions => view! { <SellerTransactionsView /> }.into_view(),
+                                    AppPage::SellerManualReview => view! { <SellerManualReviewView /> }.into_view(),
+                                    AppPage::SellerRules => view! { <SellerRulesView /> }.into_view(),
+                                    AppPage::SellerIntegrations => view! { <SellerIntegrationsView /> }.into_view(),
+                                    AppPage::SellerAnalytics | AppPage::Activity => view! { <ActivityView /> }.into_view(),
+                                    AppPage::SellerSettings | AppPage::Security => view! { <SecurityView /> }.into_view(),
+                                    _ => view! { <SellerOverviewView /> }.into_view(),
+                                }}
+                            </SellerLayout>
+                        }.into_view(),
+                        _ => view! {
+                            <div class="min-h-screen flex flex-col">
+                                <BuyerNavbar />
+                                <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
+                                    {move || match ctx.active_page.get() {
+                                        AppPage::BuyerHome => view! { <BuyerHomeView /> }.into_view(),
+                                        AppPage::BuyerResult => view! { <BuyerResultView /> }.into_view(),
+                                        AppPage::BuyerHistory => view! { <BuyerHistoryView /> }.into_view(),
+                                        AppPage::BuyerBlog => view! { <BuyerBlogView /> }.into_view(),
+                                        AppPage::Activity => view! { <ActivityView /> }.into_view(),
+                                        AppPage::Security => view! { <SecurityView /> }.into_view(),
+                                        _ => view! { <BuyerHomeView /> }.into_view(),
+                                    }}
+                                </main>
+                            </div>
+                        }.into_view(),
+                    }}
 
                     <Show when=move || ctx.consent.get() == SessionConsent::Unset>
                         <ConsentModal />
