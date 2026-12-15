@@ -138,7 +138,7 @@ pub fn BuyerResultView() -> impl IntoView {
                 };
                 let bar_style = format!("width: {}%;", rec.trust_score.min(100));
 
-                let site = &rec.extracted_summary;
+                let site = rec.extracted_summary.clone();
                 let fetch_label = match site.fetch_status.as_str() {
                     "OK" => t.br_status_ok,
                     "RESTRICTED_BY_SITE" => t.br_status_restricted,
