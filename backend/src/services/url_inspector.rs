@@ -529,15 +529,21 @@ pub fn parse_html_metadata(html: &str, final_url: &str, platform: &str) -> Parse
         "оплата при получении",
         "наложенный",
         "гарантия",
-        "возврат",
         "безопасная сделка",
         "escrow",
         "примеркой",
         "buyer protection",
         "cash on delivery",
         "pickup",
+        "refund policy",
     ];
-    facts.has_buyer_protection_signals = protection_markers.iter().any(|m| lower_text.contains(m));
+    let has_negated_refund = lower_text.contains("без возврата")
+        || lower_text.contains("возврату не подлежит")
+        || lower_text.contains("не подлежит возврату")
+        || lower_text.contains("no refund");
+    let has_positive_refund = lower_text.contains("возврат") && !has_negated_refund;
+    facts.has_buyer_protection_signals =
+        has_positive_refund || protection_markers.iter().any(|m| lower_text.contains(m));
     if facts.has_buyer_protection_signals {
         push_unique(&mut facts.extracted_signals, "buyer_protection_keywords");
     }
