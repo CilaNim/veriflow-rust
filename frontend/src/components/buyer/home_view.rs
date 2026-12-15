@@ -11,7 +11,10 @@ pub fn BuyerHomeView() -> impl IntoView {
 
     let target_input = create_rw_signal("shop.bags.kg".to_string());
     let platform = create_rw_signal("instagram".to_string());
+    let platform_explicit = create_rw_signal(false);
     let show_details = create_rw_signal(false);
+    let use_deal_overrides = create_rw_signal(false);
+
     let seller_price = create_rw_signal("4500".to_string());
     let market_price = create_rw_signal("4800".to_string());
     let currency = create_rw_signal("KGS".to_string());
@@ -30,6 +33,8 @@ pub fn BuyerHomeView() -> impl IntoView {
     let apply_preset = move |preset: &str| {
         error_msg.set(None);
         show_details.set(true);
+        use_deal_overrides.set(true);
+        platform_explicit.set(true);
         match preset {
             "safe" => {
                 target_input.set("shop.bags.kg".to_string());
@@ -112,46 +117,31 @@ pub fn BuyerHomeView() -> impl IntoView {
             return;
         };
 
-        let s_price = seller_price
-            .get_untracked()
-            .trim()
-            .parse::<f64>()
-            .unwrap_or(100.0)
-            .max(0.01);
-        let m_price = market_price
-            .get_untracked()
-            .trim()
-            .parse::<f64>()
-            .unwrap_or(s_price)
-            .max(0.01);
-
-        let req = AnalyzeBuyerCheckRequest {
-            target_input: target,
-            platform: platform.get_untracked(),
-            seller_price: s_price,
-            market_price: m_price,
-            currency: currency.get_untracked(),
-            account_age_days: account_age_days
-                .get_untracked()
-                .trim()
-                .parse::<i32>()
-                .unwrap_or(30),
-            review_count: review_count
-                .get_untracked()
-                .trim()
-                .parse::<u32>()
-                .unwrap_or(0),
-            rating: rating
-                .get_untracked()
-                .trim()
-                .parse::<f64>()
-                .unwrap_or(4.0)
-                .clamp(0.0, 5.0),
-            requires_full_prepayment: requires_full_prepayment.get_untracked(),
-            refuses_pickup: refuses_pickup.get_untracked(),
-            uses_personal_card_transfer: uses_personal_card_transfer.get_untracked(),
-            stock_photos_suspected: stock_photos_suspected.get_untracked(),
-            contact_email: contact_email.get_untracked().trim().to_string(),
+        let req = if use_deal_overrides.get_untracked() {
+            let s_price = seller_price.get_untracked().trim().parse::<f64>().ok().filter(|v| *v > 0.0);
+            let m_price = market_price.get_untracked().trim().parse::<f64>().ok().filter(|v| *v > 0.0);
+            let email_val = contact_email.get_untracked().trim().to_string();
+            AnalyzeBuyerCheckRequest {
+                target_input: target,
+                platform: platform_explicit.get_untracked().then(|| platform.get_untracked()),
+                seller_price: s_price,
+                market_price: m_price,
+                currency: Some(currency.get_untracked()),
+                account_age_days: account_age_days.get_untracked().trim().parse::<i32>().ok(),
+                review_count: review_count.get_untracked().trim().parse::<u32>().ok(),
+                rating: rating.get_untracked().trim().parse::<f64>().ok().map(|r| r.clamp(0.0, 5.0)),
+                requires_full_prepayment: Some(requires_full_prepayment.get_untracked()),
+                refuses_pickup: Some(refuses_pickup.get_untracked()),
+                uses_personal_card_transfer: Some(uses_personal_card_transfer.get_untracked()),
+                stock_photos_suspected: Some(stock_photos_suspected.get_untracked()),
+                contact_email: (!email_val.is_empty()).then_some(email_val),
+            }
+        } else {
+            AnalyzeBuyerCheckRequest {
+                target_input: target,
+                platform: platform_explicit.get_untracked().then(|| platform.get_untracked()),
+                ..Default::default()
+            }
         };
 
         submitting.set(true);
@@ -212,7 +202,11 @@ pub fn BuyerHomeView() -> impl IntoView {
                                 class="flex-1 px-3 py-2 text-sm font-mono bg-transparent focus:outline-none"
                                 placeholder=move || texts(ctx.lang.get()).bh_input_placeholder
                                 prop:value=move || target_input.get()
-                                on:input=move |ev| target_input.set(event_target_value(&ev))
+                                on:input=move |ev| {
+                                    target_input.set(event_target_value(&ev));
+                                    use_deal_overrides.set(false);
+                                    platform_explicit.set(false);
+                                }
                             />
                             <button
                                 type="submit"
@@ -244,7 +238,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                                         "px-3 py-1 rounded-full text-xs font-medium bg-white border border-[#EAE3E1] text-[#1D191A]"
                                                     }
                                                 }
-                                                on:click=move |_| platform.set(p.to_string())
+                                                on:click=move |_| {
+                                                    platform.set(p.to_string());
+                                                    platform_explicit.set(true);
+                                                }
                                             >
                                                 {move || platform_label(ctx.lang.get(), p)}
                                             </button>
@@ -310,7 +307,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             step="0.01"
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || seller_price.get()
-                                            on:input=move |ev| seller_price.set(event_target_value(&ev))
+                                            on:input=move |ev| {
+                                                seller_price.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                     </div>
                                     <div>
@@ -322,7 +322,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             step="0.01"
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || market_price.get()
-                                            on:input=move |ev| market_price.set(event_target_value(&ev))
+                                            on:input=move |ev| {
+                                                market_price.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                     </div>
                                     <div>
@@ -332,7 +335,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         <select
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || currency.get()
-                                            on:change=move |ev| currency.set(event_target_value(&ev))
+                                            on:change=move |ev| {
+                                                currency.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         >
                                             {currencies.into_iter().map(|c| view! { <option value=c>{c}</option> }).collect_view()}
                                         </select>
@@ -348,7 +354,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             type="number"
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || account_age_days.get()
-                                            on:input=move |ev| account_age_days.set(event_target_value(&ev))
+                                            on:input=move |ev| {
+                                                account_age_days.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                     </div>
                                     <div>
@@ -359,7 +368,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             type="number"
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || review_count.get()
-                                            on:input=move |ev| review_count.set(event_target_value(&ev))
+                                            on:input=move |ev| {
+                                                review_count.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                     </div>
                                     <div>
@@ -371,7 +383,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             step="0.1"
                                             class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || rating.get()
-                                            on:input=move |ev| rating.set(event_target_value(&ev))
+                                            on:input=move |ev| {
+                                                rating.set(event_target_value(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                     </div>
                                 </div>
@@ -384,7 +399,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         type="text"
                                         class="w-full px-2.5 py-1.5 text-xs bg-white border border-[#EAE3E1] rounded-xl"
                                         prop:value=move || contact_email.get()
-                                        on:input=move |ev| contact_email.set(event_target_value(&ev))
+                                        on:input=move |ev| {
+                                            contact_email.set(event_target_value(&ev));
+                                            use_deal_overrides.set(true);
+                                        }
                                     />
                                 </div>
 
@@ -393,7 +411,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         <input
                                             type="checkbox"
                                             prop:checked=move || requires_full_prepayment.get()
-                                            on:change=move |ev| requires_full_prepayment.set(event_target_checked(&ev))
+                                            on:change=move |ev| {
+                                                requires_full_prepayment.set(event_target_checked(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_prepayment}</span>
                                     </label>
@@ -401,7 +422,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         <input
                                             type="checkbox"
                                             prop:checked=move || refuses_pickup.get()
-                                            on:change=move |ev| refuses_pickup.set(event_target_checked(&ev))
+                                            on:change=move |ev| {
+                                                refuses_pickup.set(event_target_checked(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_no_pickup}</span>
                                     </label>
@@ -409,7 +433,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         <input
                                             type="checkbox"
                                             prop:checked=move || uses_personal_card_transfer.get()
-                                            on:change=move |ev| uses_personal_card_transfer.set(event_target_checked(&ev))
+                                            on:change=move |ev| {
+                                                uses_personal_card_transfer.set(event_target_checked(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_personal_card}</span>
                                     </label>
@@ -417,7 +444,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         <input
                                             type="checkbox"
                                             prop:checked=move || stock_photos_suspected.get()
-                                            on:change=move |ev| stock_photos_suspected.set(event_target_checked(&ev))
+                                            on:change=move |ev| {
+                                                stock_photos_suspected.set(event_target_checked(&ev));
+                                                use_deal_overrides.set(true);
+                                            }
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_stock_photos}</span>
                                     </label>

@@ -94,6 +94,32 @@ pub fn SellerManualReviewView() -> impl IntoView {
                         .unwrap_or(std::cmp::Ordering::Equal)
                 });
 
+                let mut buyer_indicators: Vec<(String, String)> = Vec::new();
+                if tx.is_new_device {
+                    buyer_indicators.push((
+                        if lang == Lang::Ru { "Новое устройство плательщика".to_string() } else { "First-seen payer device".to_string() },
+                        if lang == Lang::Ru { "Риск несанкционированной оплаты владельцем карты".to_string() } else { "Elevated risk of unauthorized cardholder usage".to_string() },
+                    ));
+                }
+                if tx.geo_mismatch {
+                    buyer_indicators.push((
+                        if lang == Lang::Ru { "ГЕО-расхождение карты и IP".to_string() } else { "Card vs IP geo divergence".to_string() },
+                        format!("{} -> {}", tx.card_country, tx.ip_country),
+                    ));
+                }
+                if tx.failed_attempts > 0 {
+                    buyer_indicators.push((
+                        if lang == Lang::Ru { "Неудачные попытки оплаты".to_string() } else { "Failed payment attempts".to_string() },
+                        format!("{}", tx.failed_attempts),
+                    ));
+                }
+                if tx.account_age_days <= 7 {
+                    buyer_indicators.push((
+                        if lang == Lang::Ru { "Новый аккаунт покупателя".to_string() } else { "New buyer account".to_string() },
+                        format!("{} {}", tx.account_age_days, t.drawer_days_unit),
+                    ));
+                }
+
                 view! {
                     <div class="space-y-5">
                         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -159,41 +185,66 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="bg-[#FBF4F3] border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
-                            <h2 class="text-sm font-bold text-[#1D191A]">{t.sman_why_flagged}</h2>
-                            {if sorted_reasons.is_empty() {
-                                view! {
-                                    <div class="text-xs text-[#6E6567]">{t.drawer_no_reasons}</div>
-                                }.into_view()
-                            } else {
-                                view! {
-                                    <div class="space-y-2">
-                                        {sorted_reasons
-                                            .into_iter()
-                                            .map(|r| {
-                                                let title = if lang == Lang::Ru { r.title_ru } else { r.title_en };
-                                                let desc = if lang == Lang::Ru { r.description_ru } else { r.description_en };
-                                                view! {
-                                                    <div class="p-3 rounded-xl border border-[#EAE3E1] bg-white">
-                                                        <div class="flex items-center justify-between gap-2 text-xs">
-                                                            <div class="flex items-center gap-2">
-                                                                <span class="px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold">
-                                                                    {r.source}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="bg-[#FBF4F3] border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
+                                <h2 class="text-sm font-bold text-[#1D191A]">{t.sman_seller_risks}</h2>
+                                {if sorted_reasons.is_empty() {
+                                    view! {
+                                        <div class="text-xs text-[#6E6567]">{t.drawer_no_reasons}</div>
+                                    }.into_view()
+                                } else {
+                                    view! {
+                                        <div class="space-y-2">
+                                            {sorted_reasons
+                                                .into_iter()
+                                                .map(|r| {
+                                                    let title = if lang == Lang::Ru { r.title_ru } else { r.title_en };
+                                                    let desc = if lang == Lang::Ru { r.description_ru } else { r.description_en };
+                                                    view! {
+                                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-white">
+                                                            <div class="flex items-center justify-between gap-2 text-xs">
+                                                                <div class="flex items-center gap-2">
+                                                                    <span class="px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold">
+                                                                        {r.source}
+                                                                    </span>
+                                                                    <span class="font-semibold text-[#1D191A]">{title}</span>
+                                                                </div>
+                                                                <span class="font-mono font-semibold text-[#1D191A]">
+                                                                    {format!("+{:.1}", r.impact)}
                                                                 </span>
-                                                                <span class="font-semibold text-[#1D191A]">{title}</span>
                                                             </div>
-                                                            <span class="font-mono font-semibold text-[#1D191A]">
-                                                                {format!("+{:.1}", r.impact)}
-                                                            </span>
+                                                            <p class="mt-1 text-xs text-[#6E6567]">{desc}</p>
                                                         </div>
-                                                        <p class="mt-1 text-xs text-[#6E6567]">{desc}</p>
+                                                    }
+                                                })
+                                                .collect_view()}
+                                        </div>
+                                    }.into_view()
+                                }}
+                            </div>
+
+                            <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
+                                <h2 class="text-sm font-bold text-[#1D191A]">{t.sman_buyer_risks}</h2>
+                                {if buyer_indicators.is_empty() {
+                                    view! {
+                                        <div class="text-xs text-[#6E6567]">{t.br_no_buyer_risks}</div>
+                                    }.into_view()
+                                } else {
+                                    view! {
+                                        <div class="space-y-2">
+                                            {buyer_indicators
+                                                .into_iter()
+                                                .map(|(title, detail)| view! {
+                                                    <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                                        <div class="text-xs font-semibold text-[#1D191A]">{title}</div>
+                                                        <div class="mt-0.5 font-mono text-xs text-[#6E6567]">{detail}</div>
                                                     </div>
-                                                }
-                                            })
-                                            .collect_view()}
-                                    </div>
-                                }.into_view()
-                            }}
+                                                })
+                                                .collect_view()}
+                                        </div>
+                                    }.into_view()
+                                }}
+                            </div>
                         </div>
 
                         {move || {

@@ -4,7 +4,57 @@ use crate::api;
 use crate::app::{AppContext, AppPage};
 use crate::components::ui::StatusBadge;
 use crate::i18n::{platform_label, texts, Lang};
-use crate::types::BuyerFeedbackRequest;
+use crate::types::{BuyerFeedbackRequest, ReasonItem};
+
+fn render_reason_cards(reasons: &[ReasonItem], lang: Lang, empty_msg: &'static str) -> View {
+    if reasons.is_empty() {
+        return view! {
+            <div class="p-4 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs text-[#6E6567]">
+                {empty_msg}
+            </div>
+        }
+        .into_view();
+    }
+
+    let mut sorted = reasons.to_vec();
+    sorted.sort_by(|a, b| {
+        b.impact
+            .partial_cmp(&a.impact)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    view! {
+        <div class="space-y-2.5">
+            {sorted
+                .into_iter()
+                .map(|r| {
+                    let title = if lang == Lang::Ru { r.title_ru } else { r.title_en };
+                    let desc = if lang == Lang::Ru { r.description_ru } else { r.description_en };
+                    let tag_cls = if r.source.to_uppercase() == "ML" {
+                        "px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold"
+                    } else {
+                        "px-1.5 py-0.5 rounded bg-[#FAF8F7] text-[#6E6567] border border-[#EAE3E1] font-mono text-[10px] font-semibold"
+                    };
+                    view! {
+                        <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-white">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class=tag_cls>{r.source}</span>
+                                    <span class="text-xs font-semibold text-[#1D191A] truncate">{title}</span>
+                                </div>
+                                <span class="font-mono tabular-nums text-xs font-semibold text-[#1D191A] shrink-0">
+                                    {format!("+{:.1}", r.impact)}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs text-[#6E6567] leading-relaxed">{desc}</p>
+                        </div>
+                    }
+                })
+                .collect_view()}
+        </div>
+    }
+    .into_view()
+}
 
 #[component]
 pub fn BuyerResultView() -> impl IntoView {
@@ -59,7 +109,7 @@ pub fn BuyerResultView() -> impl IntoView {
     };
 
     view! {
-        <div class="max-w-5xl mx-auto space-y-6">
+        <div class="max-w-6xl mx-auto space-y-6">
             <div class="flex items-center justify-between gap-3">
                 <button
                     type="button"
@@ -88,12 +138,48 @@ pub fn BuyerResultView() -> impl IntoView {
                 };
                 let bar_style = format!("width: {}%;", rec.trust_score.min(100));
 
-                let mut sorted_reasons = rec.reasons.clone();
-                sorted_reasons.sort_by(|a, b| {
-                    b.impact
-                        .partial_cmp(&a.impact)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                });
+                let site = &rec.extracted_summary;
+                let fetch_label = match site.fetch_status.as_str() {
+                    "OK" => t.br_status_ok,
+                    "RESTRICTED_BY_SITE" => t.br_status_restricted,
+                    "UNREACHABLE" => t.br_status_unreachable,
+                    _ => site.fetch_status.as_str(),
+                };
+                let age_str = site
+                    .domain_age_days
+                    .map(|d| format!("{d} {}", t.br_days_unit))
+                    .unwrap_or_else(|| t.br_unknown.to_string());
+                let server_geo_str = match (&site.server_ip, &site.server_country) {
+                    (Some(ip), Some(cc)) => format!("{ip} ({cc})"),
+                    (Some(ip), None) => ip.clone(),
+                    _ => t.br_unknown.to_string(),
+                };
+                let detected_price_str = match (site.detected_price, &site.detected_currency) {
+                    (Some(p), Some(c)) => format!("{p:.2} {c}"),
+                    (Some(p), None) => format!("{p:.2}"),
+                    _ => t.br_unknown.to_string(),
+                };
+                let contacts_str = {
+                    let mut parts = Vec::new();
+                    if !site.detected_emails.is_empty() {
+                        parts.push(site.detected_emails.join(", "));
+                    }
+                    if !site.detected_phones.is_empty() {
+                        parts.push(site.detected_phones.join(", "));
+                    }
+                    if site.has_legal_entity_signals {
+                        parts.push("Legal ID".to_string());
+                    }
+                    if parts.is_empty() {
+                        t.br_unknown.to_string()
+                    } else {
+                        parts.join(" · ")
+                    }
+                };
+                let safe_og_image = site
+                    .og_image
+                    .clone()
+                    .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
 
                 let recs = if lang == Lang::Ru {
                     rec.recommendations_ru.clone()
@@ -157,6 +243,88 @@ pub fn BuyerResultView() -> impl IntoView {
                             </div>
                         </div>
 
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <h2 class="text-sm font-bold text-[#1D191A]">{t.br_facts_title}</h2>
+                                <span class=if site.is_https {
+                                    "px-2.5 py-0.5 rounded-lg border border-[#C6E6CF] bg-[#EDF7F0] font-mono text-[11px] font-semibold text-[#216E39]"
+                                } else {
+                                    "px-2.5 py-0.5 rounded-lg border border-[#F2C4C2] bg-[#FBECEB] font-mono text-[11px] font-semibold text-[#B92D2D]"
+                                }>
+                                    {if site.is_https { "HTTPS" } else { "HTTP" }}
+                                </span>
+                            </div>
+
+                            {safe_og_image.map(|img_url| view! {
+                                <div class="flex items-center gap-4 p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <img
+                                        src=img_url
+                                        alt="Site preview"
+                                        class="w-16 h-16 rounded-xl object-cover border border-[#EAE3E1] shrink-0"
+                                    />
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-[#1D191A] truncate">
+                                            {site.og_title.clone().or_else(|| site.page_title.clone()).unwrap_or_else(|| site.registrable_domain.clone())}
+                                        </div>
+                                        <div class="mt-1 text-xs text-[#6E6567] line-clamp-2">
+                                            {site.og_description.clone().unwrap_or_default()}
+                                        </div>
+                                    </div>
+                                </div>
+                            })}
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_fetch_status}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A]">{fetch_label}</div>
+                                </div>
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_domain_age}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A]">{age_str}</div>
+                                </div>
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_server_geo}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A]">{server_geo_str}</div>
+                                </div>
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_registrar}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A] truncate">
+                                        {site.rdap_registrar.clone().unwrap_or_else(|| t.br_unknown.to_string())}
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_detected_price}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A]">{detected_price_str}</div>
+                                </div>
+                                <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                    <div class="text-[#6E6567]">{t.br_contacts_legal}</div>
+                                    <div class="mt-0.5 font-medium text-[#1D191A] truncate">{contacts_str}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h2 class="text-sm font-bold text-[#1D191A]">{t.br_buyer_risks_title}</h2>
+                                    <span class="px-2.5 py-0.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] font-mono text-xs font-semibold text-[#1D191A]">
+                                        {format!("{:.1} / 100", rec.buyer_risk_score)}
+                                    </span>
+                                </div>
+                                {render_reason_cards(&rec.buyer_risks, lang, t.br_no_buyer_risks)}
+                            </div>
+
+                            <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h2 class="text-sm font-bold text-[#1D191A]">{t.br_seller_risks_title}</h2>
+                                    <span class="px-2.5 py-0.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] font-mono text-xs font-semibold text-[#1D191A]">
+                                        {format!("{:.1} / 100", rec.seller_risk_score)}
+                                    </span>
+                                </div>
+                                {render_reason_cards(&rec.seller_risks, lang, t.br_no_seller_risks)}
+                            </div>
+                        </div>
+
                         <div class="bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-5">
                             <div class="flex flex-wrap gap-2 border-b border-[#EAE3E1] pb-3">
                                 <button
@@ -201,97 +369,37 @@ pub fn BuyerResultView() -> impl IntoView {
                             </div>
 
                             {move || match active_tab.get().as_str() {
-                                "details" => view! {
-                                    <div class="space-y-2.5">
-                                        {if sorted_reasons.is_empty() {
-                                            view! {
-                                                <div class="p-4 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs text-[#6E6567]">
-                                                    {t.drawer_no_reasons}
-                                                </div>
-                                            }.into_view()
-                                        } else {
-                                            sorted_reasons
-                                                .iter()
-                                                .map(|r| {
-                                                    let title = if lang == Lang::Ru { r.title_ru.clone() } else { r.title_en.clone() };
-                                                    let desc = if lang == Lang::Ru { r.description_ru.clone() } else { r.description_en.clone() };
-                                                    let tag_cls = if r.source.to_uppercase() == "ML" {
-                                                        "px-1.5 py-0.5 rounded bg-[#6B242B] text-white font-mono text-[10px] font-semibold"
-                                                    } else {
-                                                        "px-1.5 py-0.5 rounded bg-[#FAF8F7] text-[#6E6567] border border-[#EAE3E1] font-mono text-[10px] font-semibold"
-                                                    };
-                                                    view! {
-                                                        <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-white">
-                                                            <div class="flex items-center justify-between gap-2">
-                                                                <div class="flex items-center gap-2">
-                                                                    <span class=tag_cls>{r.source.clone()}</span>
-                                                                    <span class="text-xs font-semibold text-[#1D191A]">{title}</span>
-                                                                </div>
-                                                                <span class="font-mono tabular-nums text-xs font-semibold text-[#1D191A]">
-                                                                    {format!("+{:.1}", r.impact)}
-                                                                </span>
-                                                            </div>
-                                                            <p class="mt-1 text-xs text-[#6E6567] leading-relaxed">{desc}</p>
-                                                        </div>
-                                                    }
-                                                })
-                                                .collect_view()
-                                        }}
-                                    </div>
-                                }.into_view(),
+                                "details" => render_reason_cards(&rec.reasons, lang, t.drawer_no_reasons),
                                 "recs" => view! {
                                     <ul class="list-disc pl-5 space-y-2 text-sm text-[#1D191A]">
-                                        {recs
-                                            .iter()
-                                            .map(|line| view! { <li>{line.clone()}</li> })
-                                            .collect_view()}
+                                        {recs.iter().map(|line| view! { <li>{line.clone()}</li> }).collect_view()}
                                     </ul>
                                 }.into_view(),
                                 _ => view! {
-                                    <div class="space-y-4">
-                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
-                                                <div class="text-[#6E6567]">{t.bh_seller_price_label}</div>
-                                                <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
-                                                    {format!("{:.2} {}", rec.seller_price, rec.currency)}
-                                                </div>
-                                            </div>
-                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
-                                                <div class="text-[#6E6567]">{t.bh_market_price_label}</div>
-                                                <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
-                                                    {format!("{:.2} {}", rec.market_price, rec.currency)}
-                                                </div>
-                                            </div>
-                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
-                                                <div class="text-[#6E6567]">{t.bh_account_age_label}</div>
-                                                <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
-                                                    {format!("{} {}", rec.account_age_days, t.drawer_days_unit)}
-                                                </div>
-                                            </div>
-                                            <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
-                                                <div class="text-[#6E6567]">{t.bh_reviews_label}</div>
-                                                <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
-                                                    {format!("{} ({:.1})", rec.review_count, rec.rating)}
-                                                </div>
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                            <div class="text-[#6E6567]">{t.bh_seller_price_label}</div>
+                                            <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
+                                                {format!("{:.2} {}", rec.seller_price, rec.currency)}
                                             </div>
                                         </div>
-
-                                        <div class="space-y-2">
-                                            {sorted_reasons
-                                                .iter()
-                                                .take(3)
-                                                .map(|r| {
-                                                    let title = if lang == Lang::Ru { r.title_ru.clone() } else { r.title_en.clone() };
-                                                    view! {
-                                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-white flex items-center justify-between gap-2 text-xs">
-                                                            <span class="font-medium text-[#1D191A]">{title}</span>
-                                                            <span class="font-mono tabular-nums font-semibold text-[#1D191A]">
-                                                                {format!("+{:.1}", r.impact)}
-                                                            </span>
-                                                        </div>
-                                                    }
-                                                })
-                                                .collect_view()}
+                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                            <div class="text-[#6E6567]">{t.bh_market_price_label}</div>
+                                            <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
+                                                {format!("{:.2} {}", rec.market_price, rec.currency)}
+                                            </div>
+                                        </div>
+                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                            <div class="text-[#6E6567]">{t.bh_account_age_label}</div>
+                                            <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
+                                                {format!("{} {}", rec.account_age_days, t.drawer_days_unit)}
+                                            </div>
+                                        </div>
+                                        <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
+                                            <div class="text-[#6E6567]">{t.bh_reviews_label}</div>
+                                            <div class="mt-1 font-mono tabular-nums font-semibold text-[#1D191A]">
+                                                {format!("{} ({:.1})", rec.review_count, rec.rating)}
+                                            </div>
                                         </div>
                                     </div>
                                 }.into_view(),
