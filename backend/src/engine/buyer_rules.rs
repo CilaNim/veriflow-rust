@@ -8,6 +8,16 @@ pub fn evaluate_buyer_rules(
     let mut score = 0.0_f64;
     let mut reasons = Vec::new();
 
+    let requires_prepayment = req
+        .requires_full_prepayment
+        .unwrap_or(features.requires_full_prepayment);
+    let refuses_pickup = req.refuses_pickup.unwrap_or(features.refuses_pickup);
+    let uses_personal_card = req.uses_personal_card_transfer.unwrap_or(false);
+    let review_count = req.review_count.unwrap_or(features.review_count);
+    let rating = req.rating.unwrap_or(features.rating);
+    let stock_photos = req.stock_photos_suspected.unwrap_or(false);
+    let contact_email = req.contact_email.as_deref().unwrap_or("");
+
     // 1. PRICE_ANOMALY
     if features.discount_percent >= 60.0 {
         let impact = 34.0;
@@ -58,11 +68,11 @@ pub fn evaluate_buyer_rules(
             title_ru: "Только что созданный профиль".to_string(),
             title_en: "Newly Created Seller Account".to_string(),
             description_ru: format!(
-                "Профилю продавца всего {} дн. — высокий риск однодневного аккаунта.",
+                "Профилю или домену всего {} дн. — высокий риск однодневной площадки.",
                 features.account_age_days.max(0)
             ),
             description_en: format!(
-                "Seller profile is only {} days old, matching throwaway-account risk.",
+                "Seller profile or domain is only {} days old, matching throwaway-site risk.",
                 features.account_age_days.max(0)
             ),
         });
@@ -73,21 +83,21 @@ pub fn evaluate_buyer_rules(
             code: "FRESH_SELLER_ACCOUNT".to_string(),
             source: "RULE".to_string(),
             impact,
-            title_ru: "Новый аккаунт продавца".to_string(),
-            title_en: "Young Seller Account".to_string(),
+            title_ru: "Новый аккаунт или домен".to_string(),
+            title_en: "Young Seller Account or Domain".to_string(),
             description_ru: format!(
-                "Возраст аккаунта {} дн. — недостаточно истории подтверждённых сделок.",
+                "Возраст {} дн. — недостаточно истории подтверждённых сделок.",
                 features.account_age_days.max(0)
             ),
             description_en: format!(
-                "Account age is {} days with limited verified fulfillment history.",
+                "Age is {} days with limited verified fulfillment history.",
                 features.account_age_days.max(0)
             ),
         });
     }
 
     // 3. PREPAYMENT_AND_NO_PICKUP
-    if req.requires_full_prepayment && req.refuses_pickup {
+    if requires_prepayment && refuses_pickup {
         let impact = 25.0;
         score += impact;
         reasons.push(ReasonItem {
@@ -103,7 +113,7 @@ pub fn evaluate_buyer_rules(
                 "Seller demands 100% upfront payment while refusing local pickup or inspection."
                     .to_string(),
         });
-    } else if req.requires_full_prepayment {
+    } else if requires_prepayment {
         let impact = 10.0;
         score += impact;
         reasons.push(ReasonItem {
@@ -120,7 +130,7 @@ pub fn evaluate_buyer_rules(
     }
 
     // 4. PERSONAL_CARD_TRANSFER
-    if req.uses_personal_card_transfer {
+    if uses_personal_card {
         let impact = 20.0;
         score += impact;
         reasons.push(ReasonItem {
@@ -161,7 +171,7 @@ pub fn evaluate_buyer_rules(
     }
 
     // 6. LOW_OR_EMPTY_REVIEWS
-    if req.review_count < 5 || req.rating < 3.4 {
+    if review_count < 5 || rating < 3.4 {
         let impact = 15.0;
         score += impact;
         reasons.push(ReasonItem {
@@ -172,19 +182,19 @@ pub fn evaluate_buyer_rules(
             title_en: "Low Rating or Missing Reviews".to_string(),
             description_ru: format!(
                 "Отзывов: {}, рейтинг: {:.1}/5.0 — репутация продавца не подтверждена.",
-                req.review_count, req.rating
+                review_count, rating
             ),
             description_en: format!(
                 "{} reviews with {:.1}/5.0 rating — seller reputation is unverified.",
-                req.review_count, req.rating
+                review_count, rating
             ),
         });
     }
 
     // 7. SUSPICIOUS_TARGET_OR_PHOTOS
     if features.suspicious_signals
-        || req.stock_photos_suspected
-        || TransactionFeatures::is_disposable_email(&req.contact_email)
+        || stock_photos
+        || TransactionFeatures::is_disposable_email(contact_email)
     {
         let impact = 18.0;
         score += impact;

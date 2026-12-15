@@ -126,22 +126,67 @@ pub struct ReasonItem {
     pub description_en: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct InspectedSiteData {
+    pub normalized_url: String,
+    pub final_url: String,
+    pub registrable_domain: String,
+    pub platform: String,
+    pub fetch_status: String,
+    pub http_status: Option<u16>,
+    pub redirect_count: u8,
+    pub is_https: bool,
+    pub page_title: Option<String>,
+    pub og_title: Option<String>,
+    pub og_description: Option<String>,
+    pub og_image: Option<String>,
+    pub detected_price: Option<f64>,
+    pub detected_currency: Option<String>,
+    pub detected_rating: Option<f64>,
+    pub detected_reviews: Option<u32>,
+    pub detected_followers: Option<u64>,
+    pub has_prepayment_signals: bool,
+    pub has_buyer_protection_signals: bool,
+    pub has_legal_entity_signals: bool,
+    #[serde(default)]
+    pub detected_phones: Vec<String>,
+    #[serde(default)]
+    pub detected_emails: Vec<String>,
+    pub server_ip: Option<String>,
+    pub server_country: Option<String>,
+    pub domain_age_days: Option<i32>,
+    pub rdap_registrar: Option<String>,
+    #[serde(default)]
+    pub extracted_signals: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AnalyzeBuyerCheckRequest {
     pub target_input: String,
-    pub platform: String,
-    pub seller_price: f64,
-    pub market_price: f64,
-    pub currency: String,
-    pub account_age_days: i32,
-    pub review_count: u32,
-    pub rating: f64,
-    pub requires_full_prepayment: bool,
-    pub refuses_pickup: bool,
-    pub uses_personal_card_transfer: bool,
-    pub stock_photos_suspected: bool,
     #[serde(default)]
-    pub contact_email: String,
+    pub platform: Option<String>,
+    #[serde(default)]
+    pub seller_price: Option<f64>,
+    #[serde(default)]
+    pub market_price: Option<f64>,
+    #[serde(default)]
+    pub currency: Option<String>,
+    #[serde(default)]
+    pub account_age_days: Option<i32>,
+    #[serde(default)]
+    pub review_count: Option<u32>,
+    #[serde(default)]
+    pub rating: Option<f64>,
+    #[serde(default)]
+    pub requires_full_prepayment: Option<bool>,
+    #[serde(default)]
+    pub refuses_pickup: Option<bool>,
+    #[serde(default)]
+    pub uses_personal_card_transfer: Option<bool>,
+    #[serde(default)]
+    pub stock_photos_suspected: Option<bool>,
+    #[serde(default)]
+    pub contact_email: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -176,6 +221,16 @@ pub struct BuyerCheckRecord {
     pub user_feedback: Option<String>,
     pub latency_ms: f64,
     pub created_at: String,
+    #[serde(default)]
+    pub extracted_summary: InspectedSiteData,
+    #[serde(default)]
+    pub buyer_risks: Vec<ReasonItem>,
+    #[serde(default)]
+    pub seller_risks: Vec<ReasonItem>,
+    #[serde(default)]
+    pub buyer_risk_score: f64,
+    #[serde(default)]
+    pub seller_risk_score: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

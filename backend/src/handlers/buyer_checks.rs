@@ -10,19 +10,17 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
-    engine::scorer::score_buyer_check,
+    engine::dual_scorer::score_dual_url_check,
     error::AppError,
     firebase::{
         auth::AuthUser,
         firestore::{Filter, StructuredQuery},
     },
-    ml::features::{
-        compute_discount_percent, has_suspicious_target_pattern, normalize_seller_target,
-        BuyerFeatures, TransactionFeatures,
-    },
+    ml::features::{compute_discount_percent, normalize_seller_target},
     models::{
         AnalyzeBuyerCheckRequest, BuyerCheckRecord, BuyerFeedbackRequest, BuyerStatsResponse,
     },
+    services::url_inspector,
     AppState,
 };
 
@@ -42,38 +40,85 @@ pub async fn analyze(
             "target_input (URL, domain, or handle) is required".into(),
         ));
     }
-    if !req.seller_price.is_finite() || req.seller_price <= 0.0 {
-        return Err(AppError::BadRequest(
-            "seller_price must be a positive number".into(),
-        ));
+    if let Some(p) = req.seller_price {
+        if !p.is_finite() || p <= 0.0 {
+            return Err(AppError::BadRequest(
+                "seller_price must be a positive number".into(),
+            ));
+        }
     }
-    if !req.market_price.is_finite() || req.market_price <= 0.0 {
-        return Err(AppError::BadRequest(
-            "market_price must be a positive number".into(),
-        ));
+    if let Some(m) = req.market_price {
+        if !m.is_finite() || m <= 0.0 {
+            return Err(AppError::BadRequest(
+                "market_price must be a positive number".into(),
+            ));
+        }
     }
 
-    let normalized_seller = normalize_seller_target(&req.target_input);
+    let inspected = url_inspector::inspect_url(&state.http, &req.target_input).await;
+
+    let normalized_from_url = normalize_seller_target(&inspected.normalized_url);
+    let normalized_seller = if normalized_from_url.is_empty() {
+        normalize_seller_target(&req.target_input)
+    } else {
+        normalized_from_url
+    };
+
     let community_complaints =
         count_community_complaints(&state, &auth.uid, &normalized_seller, &auth.id_token).await;
 
-    let discount_percent = compute_discount_percent(req.seller_price, req.market_price);
-    let suspicious_signals = has_suspicious_target_pattern(&req.target_input)
-        || req.stock_photos_suspected
-        || TransactionFeatures::is_disposable_email(&req.contact_email);
+    let scored =
+        score_dual_url_check(&state.buyer_model, &inspected, &req, community_complaints);
 
-    let features = BuyerFeatures {
-        discount_percent,
-        account_age_days: req.account_age_days,
-        review_count: req.review_count,
-        rating: req.rating,
-        requires_full_prepayment: req.requires_full_prepayment,
-        refuses_pickup: req.refuses_pickup,
-        community_complaints,
-        suspicious_signals,
+    let platform = req
+        .platform
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+        .unwrap_or_else(|| inspected.platform.clone());
+
+    let seller_price = req.seller_price.or(inspected.detected_price).unwrap_or(0.0);
+    let market_price = req.market_price.unwrap_or(0.0);
+    let currency = req
+        .currency
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_uppercase)
+        .or_else(|| inspected.detected_currency.clone())
+        .unwrap_or_else(|| "KGS".to_string());
+
+    let discount_percent = if seller_price > 0.0 && market_price > 0.0 {
+        (compute_discount_percent(seller_price, market_price) * 10.0).round() / 10.0
+    } else {
+        0.0
     };
 
-    let scored = score_buyer_check(&state.buyer_model, &features, &req);
+    let account_age_days = req
+        .account_age_days
+        .or(inspected.domain_age_days)
+        .unwrap_or(0);
+    let review_count = req.review_count.or(inspected.detected_reviews).unwrap_or(0);
+    let rating = req.rating.or(inspected.detected_rating).unwrap_or(0.0);
+    let requires_full_prepayment = req
+        .requires_full_prepayment
+        .unwrap_or(inspected.has_prepayment_signals);
+    let refuses_pickup = req
+        .refuses_pickup
+        .unwrap_or(!inspected.has_buyer_protection_signals && inspected.has_prepayment_signals);
+    let uses_personal_card_transfer = req
+        .uses_personal_card_transfer
+        .unwrap_or(inspected.has_prepayment_signals);
+    let stock_photos_suspected = req.stock_photos_suspected.unwrap_or(false);
+    let contact_email = req
+        .contact_email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+        .or_else(|| inspected.detected_emails.first().cloned())
+        .unwrap_or_default();
 
     let check_id = format!(
         "CHK-{}",
@@ -85,23 +130,19 @@ pub async fn analyze(
         owner_uid: auth.uid.clone(),
         target_input: req.target_input.trim().to_string(),
         normalized_seller,
-        platform: req.platform.trim().to_lowercase(),
-        seller_price: req.seller_price,
-        market_price: req.market_price,
-        currency: if req.currency.trim().is_empty() {
-            "USD".to_string()
-        } else {
-            req.currency.trim().to_uppercase()
-        },
-        discount_percent: (discount_percent * 10.0).round() / 10.0,
-        account_age_days: req.account_age_days,
-        review_count: req.review_count,
-        rating: req.rating,
-        requires_full_prepayment: req.requires_full_prepayment,
-        refuses_pickup: req.refuses_pickup,
-        uses_personal_card_transfer: req.uses_personal_card_transfer,
-        stock_photos_suspected: req.stock_photos_suspected,
-        contact_email: req.contact_email.trim().to_lowercase(),
+        platform,
+        seller_price,
+        market_price,
+        currency,
+        discount_percent,
+        account_age_days,
+        review_count,
+        rating,
+        requires_full_prepayment,
+        refuses_pickup,
+        uses_personal_card_transfer,
+        stock_photos_suspected,
+        contact_email,
         community_complaints,
         ml_score: scored.ml_score,
         rule_score: scored.rule_score,
@@ -114,6 +155,11 @@ pub async fn analyze(
         user_feedback: None,
         latency_ms: scored.latency_ms,
         created_at: Utc::now().to_rfc3339(),
+        extracted_summary: inspected,
+        buyer_risks: scored.buyer_risks,
+        seller_risks: scored.seller_risks,
+        buyer_risk_score: scored.buyer_risk_score,
+        seller_risk_score: scored.seller_risk_score,
     };
 
     state
@@ -250,7 +296,7 @@ pub async fn export_csv(
 
     let mut csv = String::from("\u{FEFF}");
     csv.push_str(
-        "ID,Created At,Target Input,Normalized Seller,Platform,Seller Price,Market Price,Currency,Discount %,Account Age Days,Reviews,Rating,Prepayment,Refuses Pickup,Personal Card,Stock Photos,Complaints,ML Score,Rule Score,Risk Score,Trust Score,Verdict,User Feedback,Latency ms\r\n",
+        "ID,Created At,Target Input,Normalized Seller,Platform,Seller Price,Market Price,Currency,Discount %,Account Age Days,Reviews,Rating,Prepayment,Refuses Pickup,Personal Card,Stock Photos,Complaints,ML Score,Rule Score,Buyer Risk Score,Seller Risk Score,Risk Score,Trust Score,Verdict,User Feedback,Latency ms\r\n",
     );
 
     for item in checks {
@@ -274,6 +320,8 @@ pub async fn export_csv(
             item.community_complaints.to_string(),
             format!("{:.1}", item.ml_score),
             format!("{:.1}", item.rule_score),
+            format!("{:.1}", item.buyer_risk_score),
+            format!("{:.1}", item.seller_risk_score),
             format!("{:.1}", item.risk_score),
             item.trust_score.to_string(),
             csv_escape(&item.verdict),

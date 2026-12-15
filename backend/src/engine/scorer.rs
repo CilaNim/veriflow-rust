@@ -174,17 +174,24 @@ fn build_buyer_recommendations(
     let mut ru = Vec::new();
     let mut en = Vec::new();
 
+    let uses_personal_card = req.uses_personal_card_transfer.unwrap_or(false);
+    let requires_prepayment = req
+        .requires_full_prepayment
+        .unwrap_or(features.requires_full_prepayment);
+    let refuses_pickup = req.refuses_pickup.unwrap_or(features.refuses_pickup);
+    let stock_photos = req.stock_photos_suspected.unwrap_or(false);
+
     if features.community_complaints >= 1 {
         ru.push("Не переводите деньги этому продавцу — в базе есть подтверждённые жалобы.".to_string());
         en.push("Do not send money to this seller — community scam reports already exist.".to_string());
     }
 
-    if req.uses_personal_card_transfer {
+    if uses_personal_card {
         ru.push("Откажитесь от перевода на личную карту; используйте оплату через безопасную сделку или эквайринг площадки.".to_string());
         en.push("Avoid P2P transfers to personal cards; pay only via official platform checkout or escrow.".to_string());
     }
 
-    if req.requires_full_prepayment && req.refuses_pickup {
+    if requires_prepayment && refuses_pickup {
         ru.push("Настаивайте на оплате при получении или проверке товара по видеосвязи с датой.".to_string());
         en.push("Insist on cash-on-delivery or live video verification of the item before paying.".to_string());
     }
@@ -194,7 +201,7 @@ fn build_buyer_recommendations(
         en.push("Compare the price with official retailers and inspect the URL for typosquatting.".to_string());
     }
 
-    if features.suspicious_signals || req.stock_photos_suspected {
+    if features.suspicious_signals || stock_photos {
         ru.push("Проверьте фотографии товара через обратный поиск по картинкам и запросите фото с листком текущей даты.".to_string());
         en.push("Run a reverse image search on product photos and ask for a timestamped photo.".to_string());
     }

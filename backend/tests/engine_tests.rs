@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use veriflow_backend::engine::buyer_rules::evaluate_buyer_rules;
+use veriflow_backend::engine::dual_scorer::score_dual_url_check;
 use veriflow_backend::engine::rules::{default_rules, evaluate_rules};
 use veriflow_backend::engine::scorer::{convert_to_usd, score_buyer_check, score_transaction};
 use veriflow_backend::ml::features::{
@@ -9,7 +10,8 @@ use veriflow_backend::ml::features::{
     BuyerFeatures, TransactionFeatures,
 };
 use veriflow_backend::ml::model::{BuyerFraudModel, FraudModel};
-use veriflow_backend::models::{AnalyzeBuyerCheckRequest, UserSettings};
+use veriflow_backend::models::{AnalyzeBuyerCheckRequest, InspectedSiteData, UserSettings};
+use veriflow_backend::services::url_inspector::{normalize_and_classify_url, parse_html_metadata};
 
 fn clean_features() -> TransactionFeatures {
     TransactionFeatures {
@@ -40,51 +42,55 @@ fn high_risk_features() -> TransactionFeatures {
 fn safe_buyer_request() -> AnalyzeBuyerCheckRequest {
     AnalyzeBuyerCheckRequest {
         target_input: "https://www.wildberries.ru/seller/official-tech".to_string(),
-        platform: "wildberries".to_string(),
-        seller_price: 920.0,
-        market_price: 990.0,
-        currency: "USD".to_string(),
-        account_age_days: 720,
-        review_count: 240,
-        rating: 4.8,
-        requires_full_prepayment: false,
-        refuses_pickup: false,
-        uses_personal_card_transfer: false,
-        stock_photos_suspected: false,
-        contact_email: "support@official-tech.com".to_string(),
+        platform: Some("wildberries".to_string()),
+        seller_price: Some(920.0),
+        market_price: Some(990.0),
+        currency: Some("USD".to_string()),
+        account_age_days: Some(720),
+        review_count: Some(240),
+        rating: Some(4.8),
+        requires_full_prepayment: Some(false),
+        refuses_pickup: Some(false),
+        uses_personal_card_transfer: Some(false),
+        stock_photos_suspected: Some(false),
+        contact_email: Some("support@official-tech.com".to_string()),
     }
 }
 
 fn scam_buyer_request() -> AnalyzeBuyerCheckRequest {
     AnalyzeBuyerCheckRequest {
         target_input: "https://w1ldberries-sale.xyz/iphone-deal?ref=ig".to_string(),
-        platform: "instagram".to_string(),
-        seller_price: 290.0,
-        market_price: 1100.0,
-        currency: "USD".to_string(),
-        account_age_days: 3,
-        review_count: 1,
-        rating: 2.1,
-        requires_full_prepayment: true,
-        refuses_pickup: true,
-        uses_personal_card_transfer: true,
-        stock_photos_suspected: true,
-        contact_email: "sales@tempmail.com".to_string(),
+        platform: Some("instagram".to_string()),
+        seller_price: Some(290.0),
+        market_price: Some(1100.0),
+        currency: Some("USD".to_string()),
+        account_age_days: Some(3),
+        review_count: Some(1),
+        rating: Some(2.1),
+        requires_full_prepayment: Some(true),
+        refuses_pickup: Some(true),
+        uses_personal_card_transfer: Some(true),
+        stock_photos_suspected: Some(true),
+        contact_email: Some("sales@tempmail.com".to_string()),
     }
 }
 
 fn buyer_features_from_req(req: &AnalyzeBuyerCheckRequest, complaints: u32) -> BuyerFeatures {
-    let discount = compute_discount_percent(req.seller_price, req.market_price);
+    let discount = match (req.seller_price, req.market_price) {
+        (Some(sp), Some(mp)) => compute_discount_percent(sp, mp),
+        _ => 0.0,
+    };
+    let email = req.contact_email.as_deref().unwrap_or("");
     let suspicious = has_suspicious_target_pattern(&req.target_input)
-        || req.stock_photos_suspected
-        || TransactionFeatures::is_disposable_email(&req.contact_email);
+        || req.stock_photos_suspected.unwrap_or(false)
+        || TransactionFeatures::is_disposable_email(email);
     BuyerFeatures {
         discount_percent: discount,
-        account_age_days: req.account_age_days,
-        review_count: req.review_count,
-        rating: req.rating,
-        requires_full_prepayment: req.requires_full_prepayment,
-        refuses_pickup: req.refuses_pickup,
+        account_age_days: req.account_age_days.unwrap_or(45),
+        review_count: req.review_count.unwrap_or(10),
+        rating: req.rating.unwrap_or(4.0),
+        requires_full_prepayment: req.requires_full_prepayment.unwrap_or(false),
+        refuses_pickup: req.refuses_pickup.unwrap_or(false),
         community_complaints: complaints,
         suspicious_signals: suspicious,
     }
@@ -358,10 +364,161 @@ fn buyer_rules_verdicts_and_community_complaints_escalation() {
 
     // Community complaints escalation: even an otherwise average profile with >= 2 complaints escalates to SCAM
     let mut escalated_req = safe_buyer_request();
-    escalated_req.account_age_days = 120;
+    escalated_req.account_age_days = Some(120);
     let escalated_feat = buyer_features_from_req(&escalated_req, 2);
     let escalated_res = score_buyer_check(&buyer_model, &escalated_feat, &escalated_req);
     assert!(escalated_res.risk_score >= 72.0);
     assert!(escalated_res.trust_score < 40);
     assert_eq!(escalated_res.verdict, "SCAM");
+}
+
+#[test]
+fn html_metadata_parser_extracts_og_jsonld_and_signals() {
+    let (norm_url, reg_domain, platform) = normalize_and_classify_url("https://shop.bags.kg/item/42");
+    assert_eq!(norm_url, "https://shop.bags.kg/item/42");
+    assert_eq!(reg_domain, "bags.kg");
+    assert_eq!(platform, "website");
+
+    let html = r#"
+    <!doctype html>
+    <html>
+      <head>
+        <title>Leather Bag Studio Bishkek</title>
+        <meta property="og:title" content="Bishkek Leather Bag" />
+        <meta property="og:description" content="Натуральная кожа, самовывоз и гарантия" />
+        <meta property="og:image" content="/assets/bag.jpg" />
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          "name": "Leather Tote",
+          "offers": {
+            "@type": "Offer",
+            "price": "4500",
+            "priceCurrency": "KGS"
+          },
+          "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": "4.9",
+            "reviewCount": "148"
+          }
+        }
+        </script>
+      </head>
+      <body>
+        <p>ОсОО Бэгс КейДжи, ИНН 01234567890123. Оплата при получении или самовывоз в Бишкеке.</p>
+        <p>Контакты: +996 555 123 456, support@bags.kg</p>
+      </body>
+    </html>
+    "#;
+
+    let facts = parse_html_metadata(html, "https://shop.bags.kg/item/42", "website");
+    assert_eq!(facts.page_title.as_deref(), Some("Leather Bag Studio Bishkek"));
+    assert_eq!(facts.og_title.as_deref(), Some("Bishkek Leather Bag"));
+    assert_eq!(
+        facts.og_image.as_deref(),
+        Some("https://shop.bags.kg/assets/bag.jpg")
+    );
+    assert_eq!(facts.detected_price, Some(4500.0));
+    assert_eq!(facts.detected_currency.as_deref(), Some("KGS"));
+    assert_eq!(facts.detected_rating, Some(4.9));
+    assert_eq!(facts.detected_reviews, Some(148));
+    assert!(facts.has_buyer_protection_signals);
+    assert!(facts.has_legal_entity_signals);
+    assert!(!facts.has_prepayment_signals);
+    assert!(facts.detected_phones.iter().any(|p| p.contains("+996")));
+    assert!(facts.detected_emails.iter().any(|e| e == "support@bags.kg"));
+
+    let risky_html = r#"
+    <html>
+      <head><title>Mega Sale</title></head>
+      <body>Только 100% предоплата перевод на карту MBank! Без возврата.</body>
+    </html>
+    "#;
+    let risky_facts = parse_html_metadata(risky_html, "http://cheap.xyz/", "website");
+    assert!(risky_facts.has_prepayment_signals);
+    assert!(!risky_facts.has_buyer_protection_signals);
+    assert!(!risky_facts.has_legal_entity_signals);
+}
+
+#[test]
+fn dual_url_scorer_differentiates_sites_and_emits_both_risk_sides() {
+    let buyer_model = BuyerFraudModel::train_from_seed(101, 3000);
+
+    let safe_site = InspectedSiteData {
+        normalized_url: "https://www.wildberries.ru/seller/official-tech".to_string(),
+        final_url: "https://www.wildberries.ru/seller/official-tech".to_string(),
+        registrable_domain: "wildberries.ru".to_string(),
+        platform: "wildberries".to_string(),
+        fetch_status: "OK".to_string(),
+        http_status: Some(200),
+        redirect_count: 0,
+        is_https: true,
+        page_title: Some("Official Tech Store".to_string()),
+        detected_price: Some(4500.0),
+        detected_currency: Some("KGS".to_string()),
+        detected_rating: Some(4.9),
+        detected_reviews: Some(240),
+        has_prepayment_signals: false,
+        has_buyer_protection_signals: true,
+        has_legal_entity_signals: true,
+        detected_phones: vec!["+996555000111".to_string()],
+        detected_emails: vec!["support@official-tech.kg".to_string()],
+        server_ip: Some("185.10.20.30".to_string()),
+        server_country: Some("RU".to_string()),
+        domain_age_days: Some(3600),
+        ..Default::default()
+    };
+
+    let risky_site = InspectedSiteData {
+        normalized_url: "http://w1ldberries-sale.xyz/iphone".to_string(),
+        final_url: "http://w1ldberries-sale.xyz/iphone".to_string(),
+        registrable_domain: "w1ldberries-sale.xyz".to_string(),
+        platform: "website".to_string(),
+        fetch_status: "OK".to_string(),
+        http_status: Some(200),
+        redirect_count: 1,
+        is_https: false,
+        page_title: Some("iPhone -70%".to_string()),
+        detected_price: Some(290.0),
+        detected_currency: Some("USD".to_string()),
+        detected_rating: Some(2.1),
+        detected_reviews: Some(1),
+        has_prepayment_signals: true,
+        has_buyer_protection_signals: false,
+        has_legal_entity_signals: false,
+        server_ip: Some("45.10.20.30".to_string()),
+        server_country: Some("NL".to_string()),
+        domain_age_days: Some(4),
+        ..Default::default()
+    };
+
+    let minimal_req_safe = AnalyzeBuyerCheckRequest {
+        target_input: safe_site.normalized_url.clone(),
+        ..Default::default()
+    };
+    let minimal_req_risky = AnalyzeBuyerCheckRequest {
+        target_input: risky_site.normalized_url.clone(),
+        market_price: Some(1100.0),
+        ..Default::default()
+    };
+
+    let res_safe = score_dual_url_check(&buyer_model, &safe_site, &minimal_req_safe, 0);
+    let res_risky = score_dual_url_check(&buyer_model, &risky_site, &minimal_req_risky, 2);
+
+    assert_eq!(res_safe.verdict, "SAFE");
+    assert_eq!(res_risky.verdict, "SCAM");
+    assert!(res_safe.trust_score > res_risky.trust_score + 40);
+    assert!(res_risky.buyer_risk_score > res_safe.buyer_risk_score + 35.0);
+    assert!(res_risky.seller_risk_score > res_safe.seller_risk_score + 20.0);
+
+    assert!(!res_risky.buyer_risks.is_empty());
+    assert!(!res_risky.seller_risks.is_empty());
+    assert!(!res_safe.seller_risks.is_empty());
+    for item in res_risky.buyer_risks.iter().chain(res_risky.seller_risks.iter()) {
+        assert!(!item.title_ru.trim().is_empty());
+        assert!(!item.title_en.trim().is_empty());
+        assert!(!item.description_ru.trim().is_empty());
+        assert!(!item.description_en.trim().is_empty());
+    }
 }

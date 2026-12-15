@@ -11,24 +11,25 @@ use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use crate::{
-    engine::scorer::{convert_to_usd, score_buyer_check, score_transaction},
+    engine::{
+        dual_scorer::score_dual_url_check,
+        scorer::{convert_to_usd, score_transaction},
+    },
     error::AppError,
     firebase::{
         auth::{sign_in_with_password, sign_up, AuthUser},
         firestore::{Filter, StructuredQuery},
     },
     handlers::settings::load_settings_or_default,
-    ml::features::{
-        compute_discount_percent, has_suspicious_target_pattern, normalize_seller_target,
-        BuyerFeatures, TransactionFeatures,
-    },
+    ml::features::{compute_discount_percent, normalize_seller_target, TransactionFeatures},
     models::{
-        AnalyzeBuyerCheckRequest, AuthResponse, BuyerCheckRecord, IpChallengeRecord, LoginRequest,
-        LoginResponse, RegisterRequest, TransactionRecord, TrustedIpsResponse, UpdateRoleRequest,
-        UserProfile, UserSettings, VerifyIpRequest,
+        AnalyzeBuyerCheckRequest, AuthResponse, BuyerCheckRecord, InspectedSiteData,
+        IpChallengeRecord, LoginRequest, LoginResponse, RegisterRequest, TransactionRecord,
+        TrustedIpsResponse, UpdateRoleRequest, UserProfile, UserSettings, VerifyIpRequest,
     },
-    services::ip_service::{
-        generate_6digit_code, is_ip_trusted, mask_email, resolve_client_ip,
+    services::{
+        ip_service::{generate_6digit_code, is_ip_trusted, mask_email, resolve_client_ip},
+        url_inspector::normalize_and_classify_url,
     },
     AppState, PendingIpChallenge,
 };
@@ -1208,38 +1209,61 @@ async fn seed_demo_buyer_checks(
     for spec in specs {
         let req = AnalyzeBuyerCheckRequest {
             target_input: spec.target_input.to_string(),
-            platform: spec.platform.to_string(),
-            seller_price: spec.seller_price,
-            market_price: spec.market_price,
-            currency: spec.currency.to_string(),
-            account_age_days: spec.account_age_days,
-            review_count: spec.review_count,
-            rating: spec.rating,
-            requires_full_prepayment: spec.requires_full_prepayment,
-            refuses_pickup: spec.refuses_pickup,
-            uses_personal_card_transfer: spec.uses_personal_card_transfer,
-            stock_photos_suspected: spec.stock_photos_suspected,
-            contact_email: spec.contact_email.to_string(),
+            platform: Some(spec.platform.to_string()),
+            seller_price: Some(spec.seller_price),
+            market_price: Some(spec.market_price),
+            currency: Some(spec.currency.to_string()),
+            account_age_days: Some(spec.account_age_days),
+            review_count: Some(spec.review_count),
+            rating: Some(spec.rating),
+            requires_full_prepayment: Some(spec.requires_full_prepayment),
+            refuses_pickup: Some(spec.refuses_pickup),
+            uses_personal_card_transfer: Some(spec.uses_personal_card_transfer),
+            stock_photos_suspected: Some(spec.stock_photos_suspected),
+            contact_email: Some(spec.contact_email.to_string()),
         };
 
-        let normalized_seller = normalize_seller_target(&req.target_input);
-        let discount_percent = compute_discount_percent(req.seller_price, req.market_price);
-        let suspicious_signals = has_suspicious_target_pattern(&req.target_input)
-            || req.stock_photos_suspected
-            || TransactionFeatures::is_disposable_email(&req.contact_email);
+        let (normalized_url, registrable_domain, detected_platform) =
+            normalize_and_classify_url(spec.target_input);
+        let normalized_seller = normalize_seller_target(spec.target_input);
+        let discount_percent = compute_discount_percent(spec.seller_price, spec.market_price);
 
-        let features = BuyerFeatures {
-            discount_percent,
-            account_age_days: req.account_age_days,
-            review_count: req.review_count,
-            rating: req.rating,
-            requires_full_prepayment: req.requires_full_prepayment,
-            refuses_pickup: req.refuses_pickup,
-            community_complaints: spec.community_complaints,
-            suspicious_signals,
+        let inspected = InspectedSiteData {
+            normalized_url: normalized_url.clone(),
+            final_url: normalized_url,
+            registrable_domain,
+            platform: detected_platform,
+            fetch_status: "OK".to_string(),
+            http_status: Some(200),
+            redirect_count: 0,
+            is_https: !spec.target_input.starts_with("http://"),
+            page_title: Some(format!("{} — {}", spec.target_input, spec.platform)),
+            og_title: Some(spec.target_input.to_string()),
+            og_description: None,
+            og_image: None,
+            detected_price: Some(spec.seller_price),
+            detected_currency: Some(spec.currency.to_string()),
+            detected_rating: Some(spec.rating),
+            detected_reviews: Some(spec.review_count),
+            detected_followers: None,
+            has_prepayment_signals: spec.requires_full_prepayment,
+            has_buyer_protection_signals: !spec.refuses_pickup,
+            has_legal_entity_signals: spec.account_age_days >= 180 && !spec.uses_personal_card_transfer,
+            detected_phones: Vec::new(),
+            detected_emails: vec![spec.contact_email.to_string()],
+            server_ip: Some("185.117.148.10".to_string()),
+            server_country: Some("KG".to_string()),
+            domain_age_days: Some(spec.account_age_days),
+            rdap_registrar: Some("VeriFlow Seeded Registry".to_string()),
+            extracted_signals: vec!["https_active".to_string(), "seeded_demo".to_string()],
         };
 
-        let scored = score_buyer_check(&state.buyer_model, &features, &req);
+        let scored = score_dual_url_check(
+            &state.buyer_model,
+            &inspected,
+            &req,
+            spec.community_complaints,
+        );
         let id = format!(
             "CHK-{}",
             &Uuid::new_v4().simple().to_string()[..10].to_uppercase()
@@ -1249,21 +1273,21 @@ async fn seed_demo_buyer_checks(
         let record = BuyerCheckRecord {
             id,
             owner_uid: owner_uid.to_string(),
-            target_input: req.target_input,
+            target_input: spec.target_input.to_string(),
             normalized_seller,
-            platform: req.platform,
-            seller_price: req.seller_price,
-            market_price: req.market_price,
-            currency: req.currency,
+            platform: spec.platform.to_string(),
+            seller_price: spec.seller_price,
+            market_price: spec.market_price,
+            currency: spec.currency.to_string(),
             discount_percent: (discount_percent * 10.0).round() / 10.0,
-            account_age_days: req.account_age_days,
-            review_count: req.review_count,
-            rating: req.rating,
-            requires_full_prepayment: req.requires_full_prepayment,
-            refuses_pickup: req.refuses_pickup,
-            uses_personal_card_transfer: req.uses_personal_card_transfer,
-            stock_photos_suspected: req.stock_photos_suspected,
-            contact_email: req.contact_email,
+            account_age_days: spec.account_age_days,
+            review_count: spec.review_count,
+            rating: spec.rating,
+            requires_full_prepayment: spec.requires_full_prepayment,
+            refuses_pickup: spec.refuses_pickup,
+            uses_personal_card_transfer: spec.uses_personal_card_transfer,
+            stock_photos_suspected: spec.stock_photos_suspected,
+            contact_email: spec.contact_email.to_string(),
             community_complaints: spec.community_complaints,
             ml_score: scored.ml_score,
             rule_score: scored.rule_score,
@@ -1276,6 +1300,11 @@ async fn seed_demo_buyer_checks(
             user_feedback: spec.user_feedback.map(str::to_string),
             latency_ms: scored.latency_ms,
             created_at,
+            extracted_summary: inspected,
+            buyer_risks: scored.buyer_risks,
+            seller_risks: scored.seller_risks,
+            buyer_risk_score: scored.buyer_risk_score,
+            seller_risk_score: scored.seller_risk_score,
         };
 
         let firestore = state.firestore.clone();
