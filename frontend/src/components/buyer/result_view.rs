@@ -140,10 +140,10 @@ pub fn BuyerResultView() -> impl IntoView {
 
                 let site = rec.extracted_summary.clone();
                 let fetch_label = match site.fetch_status.as_str() {
-                    "OK" => t.br_status_ok,
-                    "RESTRICTED_BY_SITE" => t.br_status_restricted,
-                    "UNREACHABLE" => t.br_status_unreachable,
-                    _ => site.fetch_status.as_str(),
+                    "OK" => t.br_status_ok.to_string(),
+                    "RESTRICTED_BY_SITE" => t.br_status_restricted.to_string(),
+                    "UNREACHABLE" => t.br_status_unreachable.to_string(),
+                    _ => site.fetch_status.clone(),
                 };
                 let age_str = site
                     .domain_age_days
