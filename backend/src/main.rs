@@ -82,6 +82,7 @@ async fn main() {
     let api_routes = Router::new()
         .route("/health", get(health_check))
         .route("/network/ip", get(network::get_ip))
+        .route("/public/inspect", post(buyer_checks::public_inspect))
         .route("/auth/register", post(auth::register))
         .route("/auth/login", post(auth::login))
         .route("/auth/verify-ip", post(auth::verify_ip))

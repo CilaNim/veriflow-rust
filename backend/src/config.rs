@@ -16,10 +16,11 @@ impl Config {
         dotenvy::dotenv().ok();
 
         let server_host = env::var("SERVER_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
-        let server_port = env::var("SERVER_PORT")
+        let server_port = env::var("PORT")
+            .or_else(|_| env::var("SERVER_PORT"))
             .unwrap_or_else(|_| "8000".to_string())
             .parse::<u16>()
-            .map_err(|e| format!("Invalid SERVER_PORT: {e}"))?;
+            .map_err(|e| format!("Invalid PORT/SERVER_PORT: {e}"))?;
 
         let firebase_project_id = env::var("FIREBASE_PROJECT_ID")
             .map_err(|_| "FIREBASE_PROJECT_ID must be set".to_string())?;

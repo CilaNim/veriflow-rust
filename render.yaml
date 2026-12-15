@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: veriflow-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SERVER_HOST
+        value: 0.0.0.0
+      - key: CORS_ORIGINS
+        value: https://cilanim.github.io,http://localhost:5173,http://127.0.0.1:5173
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_WEB_API_KEY
+        sync: false

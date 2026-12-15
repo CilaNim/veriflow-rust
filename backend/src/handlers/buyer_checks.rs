@@ -30,6 +30,85 @@ pub struct ListBuyerChecksQuery {
     pub search: Option<String>,
 }
 
+pub async fn public_inspect(
+    State(state): State<AppState>,
+    Json(req): Json<AnalyzeBuyerCheckRequest>,
+) -> Result<Json<BuyerCheckRecord>, AppError> {
+    if req.target_input.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "target_input (URL, domain, or handle) is required".into(),
+        ));
+    }
+
+    let inspected = url_inspector::inspect_url(&state.http, &req.target_input).await;
+    let normalized_from_url = normalize_seller_target(&inspected.normalized_url);
+    let normalized = if normalized_from_url.is_empty() {
+        normalize_seller_target(&req.target_input)
+    } else {
+        normalized_from_url
+    };
+
+    let scored = score_dual_url_check(&state.buyer_model, &inspected, &req, 0);
+
+    let seller_price = req.seller_price.or(inspected.detected_price).unwrap_or(0.0);
+    let market_price = req.market_price.unwrap_or(0.0);
+    let discount_percent = if seller_price > 0.0 && market_price > 0.0 {
+        compute_discount_percent(seller_price, market_price)
+    } else {
+        0.0
+    };
+
+    let record = BuyerCheckRecord {
+        id: format!("PUB-{}", &Uuid::new_v4().simple().to_string()[..8].to_uppercase()),
+        owner_uid: "public".to_string(),
+        target_input: req.target_input.trim().to_string(),
+        normalized_seller: normalized,
+        platform: req.platform.unwrap_or_else(|| inspected.platform.clone()),
+        seller_price,
+        market_price,
+        currency: req
+            .currency
+            .or_else(|| inspected.detected_currency.clone())
+            .unwrap_or_else(|| "KGS".to_string()),
+        discount_percent,
+        account_age_days: req
+            .account_age_days
+            .or(inspected.domain_age_days)
+            .unwrap_or(0),
+        review_count: req
+            .review_count
+            .or(inspected.detected_reviews)
+            .unwrap_or(0),
+        rating: req.rating.or(inspected.detected_rating).unwrap_or(0.0),
+        requires_full_prepayment: req
+            .requires_full_prepayment
+            .unwrap_or(inspected.has_prepayment_signals),
+        refuses_pickup: req.refuses_pickup.unwrap_or(false),
+        uses_personal_card_transfer: req.uses_personal_card_transfer.unwrap_or(false),
+        stock_photos_suspected: req.stock_photos_suspected.unwrap_or(false),
+        contact_email: req.contact_email.unwrap_or_default(),
+        community_complaints: 0,
+        ml_score: scored.ml_score,
+        rule_score: scored.rule_score,
+        risk_score: scored.risk_score,
+        trust_score: scored.trust_score,
+        verdict: scored.verdict,
+        reasons: scored.reasons,
+        recommendations_ru: scored.recommendations_ru,
+        recommendations_en: scored.recommendations_en,
+        user_feedback: None,
+        latency_ms: scored.latency_ms,
+        created_at: Utc::now().to_rfc3339(),
+        extracted_summary: inspected,
+        buyer_risks: scored.buyer_risks,
+        seller_risks: scored.seller_risks,
+        buyer_risk_score: scored.buyer_risk_score,
+        seller_risk_score: scored.seller_risk_score,
+    };
+
+    Ok(Json(record))
+}
+
 pub async fn analyze(
     auth: AuthUser,
     State(state): State<AppState>,
