@@ -648,7 +648,7 @@ body {
   cursor: pointer;
 }
 
-/* Seller Shell (AI Anti-Fraud — 5260510149720352870.jpg) */
+/* VeriFlow Seller Shell (5260510149720352870.jpg) */
 .seller-layout {
   min-height: 100vh;
   display: flex;
@@ -1415,6 +1415,34 @@ body {
   gap: 8px;
 }
 
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fact-cell {
+  border: 1px solid var(--border);
+  background-color: var(--bg-canvas);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fact-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.fact-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
 .kpi-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1941,11 +1969,40 @@ body {
   .guide-layout,
   .gateway-grid,
   .trust-hero-card,
+  .facts-grid,
   .grid-2,
   .grid-3,
   .grid-4,
   .checkbox-grid,
-  .kpi-grid-3 {
+  .facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fact-cell {
+  border: 1px solid var(--border);
+  background-color: var(--bg-canvas);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fact-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.fact-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.kpi-grid-3 {
     grid-template-columns: 1fr;
   }
 

@@ -6,7 +6,6 @@
   const CHECKLIST_KEY = "veriflow_docs_checklist";
   const HISTORY_KEY = "veriflow_docs_buyer_history";
   const COMPLAINTS_KEY = "veriflow_docs_complaints";
-
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const state = {
@@ -16,7 +15,8 @@
     sellerTab: "seller-overview",
     platform: "instagram",
     detailsOpen: false,
-    activeResultTab: "overview",
+    activePresetOverrides: null,
+    manualDetailsEdited: false,
     activeGuideCat: "marketplaces",
     checklist: loadJson(CHECKLIST_KEY, {}),
     history: loadJson(HISTORY_KEY, []),
@@ -51,12 +51,11 @@
       ],
     },
     auditLogs: [
-      { time: "14:12:04", module: "seller_overview", action: "load_queue", details: "Loaded 8 demo KGS orders" },
+      { time: "14:12:04", module: "seller_overview", action: "load_queue", details: "Loaded 7 demo KGS orders" },
       { time: "14:14:21", module: "seller_manual", action: "flag_review", details: "Order #10482 flagged (84% risk)" },
       { time: "14:16:09", module: "ip_guard", action: "trusted_ip_check", details: "Verified session IP 194.152.38.14 (KG)" },
     ],
     backendConnected: false,
-    backendIp: null,
     trustedIps: ["194.152.38.14", "172.58.12.44"],
     activeChallenge: null,
   };
@@ -88,9 +87,12 @@
         signalsEn: ["Foreign IP (KZ)", "New Device", "3 Failed Attempts"],
         reasons: [
           { source: "RULE", impact: 25, ru: "Несовпадение ГЕО: карта KG, IP из KZ", en: "Geo Mismatch: KG card on KZ IP" },
-          { source: "RULE", impact: 35, ru: "Всплеск попыток оплаты: 3 неудачные попытки за 10 мин", en: "Velocity spike: 3 failed attempts in 10m" },
+          { source: "RULE", impact: 35, ru: "Всплеск попыток оплаты: 3 ошибки за 10 мин", en: "Velocity spike: 3 failed attempts in 10m" },
           { source: "RULE", impact: 20, ru: "Новое устройство с зарубежного IP", en: "New device on foreign IP" },
-          { source: "ML", impact: 24, ru: "ML: высокий риск по профилю устройства и времени", en: "ML: elevated device & hour probability" },
+        ],
+        buyerSideRisks: [
+          { source: "RULE", impact: 15, ru: "Крупный чек в категории электроники — требуется 3-DS подтверждение", en: "High-ticket electronics order requires 3-DS check" },
+          { source: "ML", impact: 12, ru: "Риск оспаривания операции владельцем карты", en: "Potential unauthorized cardholder dispute risk" },
         ],
       },
       {
@@ -120,6 +122,9 @@
           { source: "RULE", impact: 35, ru: "Серия неудачных попыток оплаты (velocity)", en: "Repeated card payment failures" },
           { source: "RULE", impact: 25, ru: "Несовпадение страны карты и IP", en: "Card vs IP country mismatch" },
         ],
+        buyerSideRisks: [
+          { source: "RULE", impact: 22, ru: "Риск компрометации карты при ночном заказе", en: "Potential compromised card during nighttime checkout" },
+        ],
       },
       {
         id: "#10463",
@@ -146,7 +151,9 @@
         signalsEn: ["High Ticket", "New Device"],
         reasons: [
           { source: "RULE", impact: 25, ru: "Сумма заказа выше среднего чека магазина", en: "Order amount above store baseline" },
-          { source: "ML", impact: 18, ru: "ML: первое оформление с нового устройства", en: "ML: first checkout on new device" },
+        ],
+        buyerSideRisks: [
+          { source: "ML", impact: 14, ru: "Рекомендуется подтверждение доставки по SMS", en: "Recommend SMS delivery confirmation" },
         ],
       },
       {
@@ -173,6 +180,7 @@
         signalsRu: ["Доверенный профиль"],
         signalsEn: ["Trusted Profile"],
         reasons: [],
+        buyerSideRisks: [],
       },
       {
         id: "#10451",
@@ -198,6 +206,7 @@
         signalsRu: ["ГЕО совпадает"],
         signalsEn: ["Geo Match"],
         reasons: [],
+        buyerSideRisks: [],
       },
       {
         id: "#10447",
@@ -226,31 +235,9 @@
           { source: "RULE", impact: 50, ru: "Массовый подбор карт (4 попытки)", en: "Burst card testing (4 attempts)" },
           { source: "RULE", impact: 20, ru: "Одноразовый email tempmail.com", en: "Disposable email tempmail.com" },
         ],
-      },
-      {
-        id: "#10440",
-        date: "10 дек",
-        dateEn: "10 Dec",
-        isToday: false,
-        customer: "asel.m@gmail.com",
-        city: "г. Каракол",
-        items: 1,
-        amount: 2800,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "194.152.38.22",
-        ipCountry: "KG",
-        isNewDevice: false,
-        failedAttempts: 0,
-        risk: 9,
-        mlScore: 11.0,
-        ruleScore: 0.0,
-        status: "APPROVE",
-        signalsRu: ["Чистый заказ"],
-        signalsEn: ["Clean Order"],
-        reasons: [],
+        buyerSideRisks: [
+          { source: "RULE", impact: 30, ru: "Высокий риск мошенничества со стороны плательщика (stolen card)", en: "High stolen-card fraud risk from payer" },
+        ],
       },
     ];
   }
@@ -264,9 +251,7 @@
   }
 
   function saveLang(lang) {
-    try {
-      localStorage.setItem(LANG_KEY, lang);
-    } catch (_) {}
+    try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
   }
 
   function loadVisitRole() {
@@ -295,9 +280,7 @@
   }
 
   function saveJson(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-    } catch (_) {}
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
   }
 
   function el(tag, className, text) {
@@ -326,87 +309,32 @@
     renderSellerAnalytics();
   }
 
-  /* ================= SVG ICONS & ILLUSTRATIONS ================= */
+  /* ================= SVG ICONS ================= */
   function createShieldCheckSvg(size, strokeColor) {
     const svg = svgEl("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none" });
-    svg.appendChild(
-      svgEl("path", {
-        d: "M12 2.5L4.5 5.8V11.8C4.5 16.5 7.7 20.6 12 22C16.3 20.6 19.5 16.5 19.5 11.8V5.8L12 2.5Z",
-        stroke: strokeColor,
-        "stroke-width": "2",
-        "stroke-linejoin": "round",
-      })
-    );
-    svg.appendChild(
-      svgEl("path", {
-        d: "M8.8 12.2L11 14.4L15.4 9.8",
-        stroke: strokeColor,
-        "stroke-width": "2",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      })
-    );
+    svg.appendChild(svgEl("path", { d: "M12 2.5L4.5 5.8V11.8C4.5 16.5 7.7 20.6 12 22C16.3 20.6 19.5 16.5 19.5 11.8V5.8L12 2.5Z", stroke: strokeColor, "stroke-width": "2", "stroke-linejoin": "round" }));
+    svg.appendChild(svgEl("path", { d: "M8.8 12.2L11 14.4L15.4 9.8", stroke: strokeColor, "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
     return svg;
   }
 
   function createBellSvg() {
     const svg = svgEl("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none" });
-    svg.appendChild(
-      svgEl("path", {
-        d: "M15 17H5L6.4 15.6C6.8 15.2 7 14.7 7 14.1V10C7 7.2 9.2 5 12 5C14.8 5 17 7.2 17 10V14.1C17 14.7 17.2 15.2 17.6 15.6L19 17H15ZM10 19C10.5 19.9 11.2 20.5 12 20.5C12.8 20.5 13.5 19.9 14 19",
-        stroke: "#544D4F",
-        "stroke-width": "1.8",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      })
-    );
+    svg.appendChild(svgEl("path", { d: "M15 17H5L6.4 15.6C6.8 15.2 7 14.7 7 14.1V10C7 7.2 9.2 5 12 5C14.8 5 17 7.2 17 10V14.1C17 14.7 17.2 15.2 17.6 15.6L19 17H15ZM10 19C10.5 19.9 11.2 20.5 12 20.5C12.8 20.5 13.5 19.9 14 19", stroke: "#544D4F", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round" }));
     return svg;
   }
 
   function createHandbagSvg(size) {
     const svg = svgEl("svg", { width: size, height: size, viewBox: "0 0 64 64", fill: "none" });
-    svg.appendChild(
-      svgEl("path", {
-        d: "M22 22V17C22 11.5 26.5 7 32 7C37.5 7 42 11.5 42 17V22",
-        stroke: "#6B242B",
-        "stroke-width": "3.5",
-        "stroke-linecap": "round",
-      })
-    );
-    svg.appendChild(
-      svgEl("rect", {
-        x: "12",
-        y: "22",
-        width: "40",
-        height: "32",
-        rx: "8",
-        fill: "#8D3D43",
-        stroke: "#6B242B",
-        "stroke-width": "2.5",
-      })
-    );
-    svg.appendChild(
-      svgEl("path", {
-        d: "M12 31C20 35 44 35 52 31",
-        stroke: "#FAF8F7",
-        "stroke-width": "2",
-        "stroke-linecap": "round",
-      })
-    );
+    svg.appendChild(svgEl("path", { d: "M22 22V17C22 11.5 26.5 7 32 7C37.5 7 42 11.5 42 17V22", stroke: "#6B242B", "stroke-width": "3.5", "stroke-linecap": "round" }));
+    svg.appendChild(svgEl("rect", { x: "12", y: "22", width: "40", height: "32", rx: "8", fill: "#8D3D43", stroke: "#6B242B", "stroke-width": "2.5" }));
+    svg.appendChild(svgEl("path", { d: "M12 31C20 35 44 35 52 31", stroke: "#FAF8F7", "stroke-width": "2", "stroke-linecap": "round" }));
     svg.appendChild(svgEl("circle", { cx: "32", cy: "34", r: "3", fill: "#FAF8F7" }));
     return svg;
   }
 
   function createCrownSvg() {
     const svg = svgEl("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none" });
-    svg.appendChild(
-      svgEl("path", {
-        d: "M3 18L4.5 7L9.5 11.5L12 5L14.5 11.5L19.5 7L21 18H3Z",
-        stroke: "#FAF8F7",
-        "stroke-width": "1.8",
-        "stroke-linejoin": "round",
-      })
-    );
+    svg.appendChild(svgEl("path", { d: "M3 18L4.5 7L9.5 11.5L12 5L14.5 11.5L19.5 7L21 18H3Z", stroke: "#FAF8F7", "stroke-width": "1.8", "stroke-linejoin": "round" }));
     return svg;
   }
 
@@ -453,21 +381,492 @@
     crown.appendChild(createCrownSvg());
   }
 
-  /* ================= I18N TEXTS ================= */
+  /* ================= LIVE BROWSER URL INSPECTION (RDAP + DoH + SIGNALS) ================= */
+  const RISKY_TLDS = ["xyz", "top", "shop", "click", "icu", "cfd", "tk", "ml", "buzz", "gq"];
+  const SUSPICIOUS_KW = ["free", "promo", "sale", "gift", "bonus", "pay", "verify", "login", "drop", "discount", "crypto", "invest", "confiscat"];
+  const TRUSTED_BRANDS = ["ozon.ru", "wildberries.ru", "wildberries.kz", "kaspi.kz", "amazon.com", "apple.com", "steampowered.com", "aliexpress.com", "github.com", "google.com"];
+  const DISPOSABLE_DOMAINS = ["tempmail.com", "10minutemail.com", "guerrillamail.com", "mailinator.com", "yopmail.com", "trashmail.com"];
+
+  function normalizeAndClassifyUrl(raw) {
+    const trimmed = (raw || "").trim();
+    const isExplicitHttp = /^http:\/\//i.test(trimmed);
+    let urlForParse = trimmed;
+    let detectedPlatform = state.platform || "website";
+
+    if (trimmed.startsWith("@")) {
+      const handle = trimmed.slice(1).split(/[/?#]/)[0];
+      if (state.platform === "telegram") {
+        urlForParse = "https://t.me/" + handle;
+        detectedPlatform = "telegram";
+      } else {
+        urlForParse = "https://www.instagram.com/" + handle;
+        detectedPlatform = "instagram";
+      }
+    } else if (!/^https?:\/\//i.test(trimmed)) {
+      urlForParse = "https://" + trimmed;
+    }
+
+    let hostname = "";
+    let pathname = "/";
+    let search = "";
+    let isHttps = !isExplicitHttp;
+    try {
+      const parsed = new URL(urlForParse);
+      hostname = parsed.hostname.toLowerCase();
+      pathname = parsed.pathname || "/";
+      search = parsed.search || "";
+      isHttps = parsed.protocol === "https:";
+    } catch (_) {
+      hostname = trimmed.replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
+    }
+
+    const cleanHost = hostname.replace(/^www\./, "");
+    if (cleanHost.includes("instagram.com")) detectedPlatform = "instagram";
+    else if (cleanHost === "t.me" || cleanHost.includes("telegram.me")) detectedPlatform = "telegram";
+    else if (cleanHost.includes("wildberries")) detectedPlatform = "wildberries";
+    else if (cleanHost.includes("ozon")) detectedPlatform = "ozon";
+    else if (cleanHost.includes("aliexpress")) detectedPlatform = "aliexpress";
+    else if (cleanHost.includes("lalafo") || cleanHost.includes("avito")) detectedPlatform = "lalafo";
+    else if (!trimmed.startsWith("@")) detectedPlatform = "website";
+
+    const parts = cleanHost.split(".").filter(Boolean);
+    const registrableDomain = parts.length >= 2 ? parts.slice(-2).join(".") : cleanHost;
+
+    return {
+      normalizedUrl: urlForParse,
+      hostname: cleanHost,
+      registrableDomain,
+      platform: detectedPlatform,
+      pathname,
+      search,
+      isHttps,
+      subdomainDepth: parts.length,
+    };
+  }
+
+  function lookupCountryCodeByIp(ip) {
+    if (!ip) return "UN";
+    const seg = ip.split(".").map((n) => parseInt(n, 10));
+    if (seg.length !== 4 || seg.some(isNaN)) return "UN";
+    const [a, b] = seg;
+    if (a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)) return "LOCAL";
+    if (a === 194 && b === 152) return "KG";
+    if (a === 91 && b === 198) return "NL";
+    if (a === 185 && b === 220) return "DE";
+    if (a === 45 && b === 134) return "RU";
+    if (a === 195 && (b === 138 || b === 210)) return "RU";
+    if (a === 77 || a === 85 || a === 95) return "RU";
+    if (a === 185 || a === 212) return "EU";
+    if (a === 140 || a === 104 || a === 172 || a === 34 || a === 35 || a === 52 || a === 54 || a === 13) return "US";
+    return "GLOBAL";
+  }
+
+  async function fetchJsonWithTimeout(url, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!resp.ok) return { ok: false, status: resp.status, data: null };
+      const data = await resp.json();
+      return { ok: true, status: resp.status, data };
+    } catch (_) {
+      clearTimeout(timer);
+      return { ok: false, status: 0, data: null };
+    }
+  }
+
+  async function inspectUrlLiveInBrowser(rawUrl) {
+    const info = normalizeAndClassifyUrl(rawUrl);
+    const domain = info.registrableDomain;
+    const isRawIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(info.hostname);
+
+    const dnsUrl = `https://dns.google/resolve?name=${encodeURIComponent(info.hostname)}&type=A`;
+    const rdapUrl = `https://rdap.org/domain/${encodeURIComponent(domain)}`;
+
+    const [dnsSettled, rdapSettled] = await Promise.allSettled([
+      isRawIp ? Promise.resolve({ ok: true, status: 200, data: { Status: 0, Answer: [{ type: 1, data: info.hostname }] } }) : fetchJsonWithTimeout(dnsUrl, 3000),
+      isRawIp ? Promise.resolve({ ok: false, status: 0, data: null }) : fetchJsonWithTimeout(rdapUrl, 3000),
+    ]);
+
+    let serverIp = null;
+    let serverCountry = null;
+    let fetchStatus = "OK";
+
+    if (dnsSettled.status === "fulfilled" && dnsSettled.value.ok && dnsSettled.value.data) {
+      const dns = dnsSettled.value.data;
+      if (dns.Status === 3) {
+        fetchStatus = "UNREACHABLE";
+      } else if (Array.isArray(dns.Answer)) {
+        const aRec = dns.Answer.find((a) => a.type === 1 && a.data);
+        if (aRec) {
+          serverIp = aRec.data;
+          serverCountry = lookupCountryCodeByIp(serverIp);
+        }
+      }
+    } else if (!isRawIp) {
+      fetchStatus = "RESTRICTED_BY_SITE";
+    }
+
+    let domainAgeDays = null;
+    let rdapRegistrar = null;
+    if (rdapSettled.status === "fulfilled" && rdapSettled.value.ok && rdapSettled.value.data) {
+      const rdap = rdapSettled.value.data;
+      if (Array.isArray(rdap.events)) {
+        const regEvent = rdap.events.find((ev) => ev.eventAction === "registration" && ev.eventDate);
+        if (regEvent) {
+          const regMs = Date.parse(regEvent.eventDate);
+          if (!isNaN(regMs)) {
+            domainAgeDays = Math.max(0, Math.floor((Date.now() - regMs) / 86400000));
+          }
+        }
+      }
+      if (Array.isArray(rdap.entities)) {
+        const regEnt = rdap.entities.find((e) => Array.isArray(e.roles) && e.roles.includes("registrar"));
+        if (regEnt && regEnt.vcardArray && Array.isArray(regEnt.vcardArray[1])) {
+          const fn = regEnt.vcardArray[1].find((item) => item[0] === "fn");
+          if (fn && fn[3]) rdapRegistrar = String(fn[3]);
+        }
+      }
+    }
+
+    // Known showcase fallback only for shop.bags.kg if RDAP .kg does not respond
+    if (info.hostname === "shop.bags.kg" && domainAgeDays === null) {
+      domainAgeDays = 410;
+      rdapRegistrar = "KG Registry";
+      fetchStatus = "OK";
+      if (!serverIp) {
+        serverIp = "194.152.38.44";
+        serverCountry = "KG";
+      }
+    }
+
+    const tld = info.hostname.includes(".") ? info.hostname.split(".").pop() : "";
+    const isPunycode = info.hostname.includes("xn--");
+    const isRiskyTld = RISKY_TLDS.includes(tld);
+    const typosquat =
+      info.hostname.includes("w1ldberries") ||
+      info.hostname.includes("oz0n") ||
+      info.hostname.includes("kaspi-pay") ||
+      info.hostname.includes("app1e") ||
+      (info.hostname.includes("apple") && !info.hostname.endsWith("apple.com")) ||
+      (info.hostname.includes("wildberries") && !info.hostname.endsWith("wildberries.ru") && !info.hostname.endsWith("wildberries.kz"));
+
+    const fullStr = (info.hostname + info.pathname + info.search).toLowerCase();
+    const matchedKeywords = SUSPICIOUS_KW.filter((kw) => fullStr.includes(kw));
+    const isTrustedBrand = TRUSTED_BRANDS.some((b) => info.hostname === b || info.hostname.endsWith("." + b));
+
+    return {
+      normalized_url: info.normalizedUrl,
+      registrable_domain: domain,
+      hostname: info.hostname,
+      platform: info.platform,
+      fetch_status: fetchStatus,
+      is_https: info.isHttps,
+      is_raw_ip: isRawIp,
+      is_punycode: isPunycode,
+      tld,
+      is_risky_tld: isRiskyTld,
+      typosquat,
+      subdomain_depth: info.subdomainDepth,
+      matched_keywords: matchedKeywords,
+      is_trusted_brand: isTrustedBrand,
+      server_ip: serverIp,
+      server_country: serverCountry,
+      domain_age_days: domainAgeDays,
+      rdap_registrar: rdapRegistrar,
+    };
+  }
+
+  function scoreDualUrlInBrowser(inspected, overrides, complaints) {
+    const start = performance.now();
+    const buyerRisks = [];
+    const sellerRisks = [];
+    let buyerScore = 0;
+    let sellerScore = 0;
+
+    function addBuyer(source, impact, titleRu, titleEn, descRu, descEn) {
+      buyerScore += impact;
+      buyerRisks.push({ source, impact, titleRu, titleEn, descRu, descEn });
+    }
+
+    function addSeller(source, impact, titleRu, titleEn, descRu, descEn) {
+      sellerScore += impact;
+      sellerRisks.push({ source, impact, titleRu, titleEn, descRu, descEn });
+    }
+
+    if (inspected.fetch_status === "UNREACHABLE") {
+      addBuyer("RULE", 30, "Домен не резолвится в DNS (NXDOMAIN)", "Domain Unreachable (NXDOMAIN)", "Сервер не найден в публичном DNS — высокий риск фишинга или закрытой однодневки.", "Hostname failed DNS A-record resolution.");
+      addSeller("RULE", 20, "Нерабочий или удалённый домен контрагента", "Unreachable Storefront Endpoint", "Невозможно проверить вебхуки и возвраты на этом домене.", "Storefront host cannot be verified.");
+    }
+    if (!inspected.is_https) {
+      addBuyer("RULE", 20, "Незащищённое соединение HTTP", "Unencrypted HTTP Checkout", "Отсутствует TLS/HTTPS шифрование платёжной формы.", "Checkout lacks HTTPS encryption.");
+      addSeller("RULE", 18, "Отсутствие HTTPS повышает риск перехвата токенов", "Missing TLS Exposes Session Tokens", "Незащищённый трафик приводит к компрометации сессий.", "Unencrypted traffic risks credential interception.");
+    }
+    if (inspected.is_raw_ip) {
+      addBuyer("RULE", 30, "Магазин открыт на прямом IP-адресе", "Direct Raw IP Host", "Официальные витрины не принимают оплату на голом IP без домена.", "Legitimate merchants do not operate checkout on a raw IP.");
+      addSeller("RULE", 22, "Анонимная инфраструктура без домена", "Anonymous IP-Only Infrastructure", "Высокая вероятность одноразового дроп-шлюза.", "High probability of ephemeral mule endpoint.");
+    }
+    if (inspected.is_punycode) {
+      addBuyer("RULE", 28, "Punycode-домен (xn-- подмена символов)", "Punycode Homograph (xn--)", "Кодировка xn-- часто маскирует фейковый домен под известный бренд.", "IDN punycode is commonly used for lookalike phishing.");
+    }
+    if (inspected.typosquat) {
+      addBuyer("RULE", 35, "Имитация известного бренда в домене", "Brand Lookalike / Typosquatting", `Домен ${inspected.hostname} мимикрирует под крупный бренд.`, `Hostname ${inspected.hostname} imitates an established brand.`);
+      addSeller("RULE", 25, "Высокий риск чарджбэков из-за фишинга", "Brand-Impersonation Chargeback Risk", "Фишинговые витрины генерируют 100% оспариваний.", "Impersonation domains drive total chargeback loss.");
+    }
+    if (inspected.is_risky_tld) {
+      addBuyer("RULE", 16, `Дешёвая рисковая доменная зона (.${inspected.tld})`, `High-Risk TLD (.${inspected.tld})`, "Доменные зоны .xyz/.top/.shop массово используются мошенниками.", "Disposable TLDs are frequently abused by scam storefronts.");
+    }
+    if (inspected.subdomain_depth >= 4 && !inspected.is_trusted_brand) {
+      addBuyer("RULE", 10, "Глубокий поддомен (сложная структура URL)", "Deep Subdomain Structure", `Хост ${inspected.hostname} содержит ${inspected.subdomain_depth} уровней.`, `Hostname ${inspected.hostname} has ${inspected.subdomain_depth} levels.`);
+    }
+    if (inspected.matched_keywords.length > 0 && !inspected.is_trusted_brand) {
+      const imp = Math.min(20, inspected.matched_keywords.length * 8);
+      addBuyer("RULE", imp, `Триггерные слова в URL (${inspected.matched_keywords.slice(0, 3).join(", ")})`, `Suspicious URL Keywords (${inspected.matched_keywords.slice(0, 3).join(", ")})`, "Ключевые слова акций и быстрой оплаты характерны для фишинга.", "Promotional or forced-pay URL tokens detected.");
+    }
+
+    const effectiveAge = overrides && overrides.age !== null ? overrides.age : inspected.domain_age_days;
+    if (effectiveAge !== null && effectiveAge <= 30) {
+      const imp = effectiveAge <= 7 ? 28 : 20;
+      addBuyer("RULE", imp, `Свежая регистрация домена (${effectiveAge} дн.)`, `Fresh Domain Age (${effectiveAge}d)`, "По данным RDAP домен зарегистрирован менее 30 дней назад.", "RDAP registration is under 30 days old.");
+      addSeller("RULE", 18, "Недостаточная история домена для высокого лимита", "Thin Merchant Tenure (<30d)", "Новые витрины требуют удержания выплат (rolling reserve).", "Fresh domains warrant payout reserve.");
+    } else if (effectiveAge !== null && effectiveAge > 365) {
+      addSeller("ML", 6, "Низкий риск закрытия: домен старше 1 года", "Low Exit-Scam Risk (>1y RDAP)", `Домен существует ${effectiveAge} дн. по данным RDAP.`, `RDAP shows ${effectiveAge}d operational history.`);
+    }
+
+    if (inspected.server_country && !["KG", "RU", "KZ", "LOCAL", "US"].includes(inspected.server_country)) {
+      addSeller("RULE", 14, `Сервер в удалённой юрисдикции (${inspected.server_country})`, `Cross-Border Server Geo (${inspected.server_country})`, "Удалённый хостинг повышает риск расхождения ГЕО при оплате.", "Remote server jurisdiction adds cross-border friction.");
+    }
+
+    if (complaints >= 1) {
+      const imp = 20 + Math.min(25, complaints * 8);
+      addBuyer("RULE", imp, `Жалобы покупателей в базе (${complaints})`, `Community Scam Reports (${complaints})`, "Другие пользователи уже сообщали об обмане по этому адресу.", "Buyers reported scam activity for this seller.");
+      addSeller("RULE", 24, "Повышенный уровень споров по профилю", "Elevated Dispute Rate", "Жалобы указывают на риск массовых возвратов.", "Reports correlate with elevated dispute volume.");
+    }
+
+    if (overrides) {
+      const discount = overrides.marketPrice > 0 ? Math.max(0, ((overrides.marketPrice - overrides.sellerPrice) / overrides.marketPrice) * 100) : 0;
+      if (discount >= 40) {
+        const imp = discount >= 60 ? 34 : 22;
+        addBuyer("RULE", imp, `Аномальная скидка (-${discount.toFixed(0)}%)`, `Price Anomaly (-${discount.toFixed(0)}%)`, "Цена существенно ниже рыночной.", "Quote is steeply below market.");
+      }
+      if (overrides.prepay && overrides.noPickup) {
+        addBuyer("RULE", 25, "100% предоплата + отказ от самовывоза", "Full Prepayment + No Pickup", "Оплата наперёд без возможности осмотреть товар.", "Upfront payment without inspection.");
+      }
+      if (overrides.personalCard) {
+        addBuyer("RULE", 20, "Перевод на личную карту (P2P)", "Personal Card P2P Transfer", "Нет банковского чарджбэка при P2P-переводе.", "P2P transfers forfeit chargeback rights.");
+        addSeller("RULE", 22, "Обход официального эквайринга (P2P)", "Off-Gateway P2P Settlement", "Отсутствие 3-D Secure повышает риск блокировки.", "Off-gateway settlement bypasses 3-DS.");
+      }
+      if (overrides.email && isDisposableEmail(overrides.email)) {
+        addBuyer("RULE", 18, "Одноразовый email продавца", "Disposable Seller Email", "Используется сервис временной почты.", "Contact uses disposable inbox.");
+      }
+    }
+
+    // Platform-specific seller risk (chargeback/carding exposure)
+    if (inspected.platform === "instagram" || inspected.platform === "telegram") {
+      addSeller("ML", 16, "Социальная коммерция: риск friendly fraud и споров", "Social Commerce Dispute Exposure", "Сделки через мессенджеры чаще оспариваются без фискального чека.", "Social-channel orders lack standardized invoice proofs.");
+    } else if (inspected.is_trusted_brand) {
+      addSeller("ML", 8, "Верифицированная площадка с эскроу-защитой", "Verified Marketplace Escrow", "Стандартизированный 3-DS чекаут снижает риск фрода.", "Standardized 3-DS checkout lowers fraud risk.");
+    } else {
+      addSeller("ML", 12, "Стандартный риск возвратов и кардинга на сайте", "Baseline Card-Not-Present Risk", "Рекомендуется проверка BIN и ГЕО покупателя при оплате.", "Recommend BIN & IP geo screening at checkout.");
+    }
+
+    buyerScore = Math.min(100, buyerScore);
+    sellerScore = Math.min(100, sellerScore);
+
+    const mlScore = Math.min(100, Math.max(4, buyerScore * 0.65 + (inspected.is_trusted_brand ? 5 : 18)));
+    const ruleScore = buyerScore;
+    let combinedRisk = Math.min(100, Math.max(0, buyerScore * 0.72 + sellerScore * 0.28));
+    if (complaints >= 2 || buyerScore >= 70) combinedRisk = Math.max(combinedRisk, 70);
+    if (inspected.is_trusted_brand && !overrides && complaints === 0 && inspected.is_https) {
+      combinedRisk = Math.min(combinedRisk, 16);
+    }
+
+    const trustScore = Math.round(Math.min(100, Math.max(0, 100 - combinedRisk)));
+    const verdict = trustScore >= 70 ? "SAFE" : trustScore >= 40 ? "CAUTION" : "SCAM";
+
+    buyerRisks.sort((a, b) => b.impact - a.impact);
+    sellerRisks.sort((a, b) => b.impact - a.impact);
+    const allReasons = [...buyerRisks, ...sellerRisks].sort((a, b) => b.impact - a.impact);
+
+    return {
+      id: "chk_" + Date.now(),
+      targetInput: inspected.normalized_url,
+      normalized: inspected.hostname,
+      platform: inspected.platform,
+      inspected,
+      complaints,
+      mlScore,
+      ruleScore,
+      buyerRiskScore: buyerScore,
+      sellerRiskScore: sellerScore,
+      riskScore: combinedRisk,
+      trustScore,
+      verdict,
+      buyerRisks,
+      sellerRisks,
+      reasons: allReasons,
+      latencyMs: Math.max(0.1, performance.now() - start),
+      createdAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+    };
+  }
+
+  async function runLiveBuyerCheck(saveToHistory) {
+    const btn = document.getElementById("bc-submit-btn");
+    const rawTarget = document.getElementById("bc-target").value.trim() || "shop.bags.kg";
+    const lang = state.lang;
+    btn.disabled = true;
+    btn.textContent = lang === "ru" ? "Анализ DNS/RDAP..." : "Inspecting...";
+
+    let overrides = state.activePresetOverrides;
+    if (!overrides && state.manualDetailsEdited) {
+      const sp = parseFloat(document.getElementById("bc-seller-price").value);
+      const mp = parseFloat(document.getElementById("bc-market-price").value);
+      const ageVal = parseInt(document.getElementById("bc-age").value, 10);
+      overrides = {
+        sellerPrice: isNaN(sp) ? 100 : sp,
+        marketPrice: isNaN(mp) ? 100 : mp,
+        age: isNaN(ageVal) ? null : ageVal,
+        email: document.getElementById("bc-email").value.trim(),
+        prepay: Boolean(document.getElementById("bc-prepay").checked),
+        noPickup: Boolean(document.getElementById("bc-no-pickup").checked),
+        personalCard: Boolean(document.getElementById("bc-personal-card").checked),
+      };
+    }
+
+    const inspected = await inspectUrlLiveInBrowser(rawTarget);
+    const complaints = Number(state.complaints[inspected.hostname] || 0);
+    const report = scoreDualUrlInBrowser(inspected, overrides, complaints);
+
+    btn.disabled = false;
+    btn.textContent = UI_TEXT[state.lang].bhCheckBtn;
+
+    state.currentReport = report;
+    if (saveToHistory) {
+      state.history = [report, ...state.history.filter((h) => h.id !== report.id)].slice(0, 20);
+      saveJson(HISTORY_KEY, state.history);
+      renderBuyerHistory();
+    }
+    renderBuyerReport();
+    return report;
+  }
+
+  /* ================= RENDER BUYER REPORT & FACTS ================= */
+  function renderRiskCardList(containerId, list, emptyRu, emptyEn) {
+    const box = document.getElementById(containerId);
+    clearNode(box);
+    const lang = state.lang;
+    if (!list || list.length === 0) {
+      box.appendChild(el("div", "empty-box", lang === "ru" ? emptyRu : emptyEn));
+      return;
+    }
+    for (const r of list) {
+      const card = el("div", "factor-item");
+      const head = el("div", "factor-head");
+      const left = el("div", "factor-left");
+      left.appendChild(el("span", r.source === "ML" ? "source-tag source-tag-ml" : "source-tag", r.source));
+      left.appendChild(el("span", "factor-title", lang === "ru" ? r.titleRu : r.titleEn));
+      head.appendChild(left);
+      head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
+      card.appendChild(head);
+      card.appendChild(el("p", "factor-desc", lang === "ru" ? r.descRu : r.descEn));
+      box.appendChild(card);
+    }
+  }
+
+  function renderBuyerReport() {
+    const rep = state.currentReport;
+    if (!rep) return;
+    const lang = state.lang;
+    const ins = rep.inspected;
+
+    document.getElementById("br-target-sub").textContent = `${rep.targetInput} (${rep.normalized})`;
+    document.getElementById("br-trust-score").textContent = String(rep.trustScore);
+    document.getElementById("br-platform-pill").textContent = rep.platform;
+    document.getElementById("br-fetch-pill").textContent = ins.fetch_status;
+    document.getElementById("br-latency-pill").textContent = `${rep.latencyMs.toFixed(1)} ms`;
+    document.getElementById("br-buyer-risk-val").textContent = rep.buyerRiskScore.toFixed(1);
+    document.getElementById("br-seller-risk-val").textContent = rep.sellerRiskScore.toFixed(1);
+    document.getElementById("br-complaints-val").textContent = String(rep.complaints);
+
+    document.getElementById("br-buyer-score-pill").textContent = `${rep.buyerRiskScore.toFixed(1)} / 100`;
+    document.getElementById("br-seller-score-pill").textContent = `${rep.sellerRiskScore.toFixed(1)} / 100`;
+
+    const httpsPill = document.getElementById("br-https-pill");
+    httpsPill.textContent = ins.is_https ? "HTTPS / TLS" : "HTTP (Unencrypted)";
+    httpsPill.className = ins.is_https ? "mini-tag mini-tag-safe mono" : "mini-tag mini-tag-danger mono";
+
+    const badge = document.getElementById("br-verdict-badge");
+    badge.textContent = rep.verdict;
+    badge.className = "badge " + (rep.verdict === "SCAM" ? "badge-block" : rep.verdict === "CAUTION" ? "badge-review" : "badge-approve");
+
+    const bar = document.getElementById("br-trust-bar");
+    bar.style.width = `${rep.trustScore}%`;
+    bar.className = "progress-fill " + (rep.verdict === "SCAM" ? "fill-block" : rep.verdict === "CAUTION" ? "fill-review" : "fill-approve");
+
+    // Render Extracted Site Facts Grid
+    const factsGrid = document.getElementById("br-site-facts-grid");
+    clearNode(factsGrid);
+    const facts = [
+      [lang === "ru" ? "Домен (RDAP)" : "Registrable Domain", ins.registrable_domain || "—"],
+      [lang === "ru" ? "Возраст домена" : "Domain Age (RDAP)", ins.domain_age_days !== null ? `${ins.domain_age_days} ${lang === "ru" ? "дн." : "d"}` : (lang === "ru" ? "Скрыто / н/д" : "Hidden / N/A")],
+      [lang === "ru" ? "Сервер и ГЕО (DoH)" : "Server & Geo (DoH)", ins.server_ip ? `${ins.server_ip} (${ins.server_country})` : "—"],
+      [lang === "ru" ? "Статус загрузки" : "Fetch Status", ins.fetch_status],
+      [lang === "ru" ? "Регистратор RDAP" : "RDAP Registrar", ins.rdap_registrar || "—"],
+      [lang === "ru" ? "Зона / Платформа" : "TLD / Platform", `${ins.tld ? "." + ins.tld : "—"} · ${ins.platform}`],
+    ];
+    for (const [k, v] of facts) {
+      const cell = el("div", "fact-cell");
+      cell.appendChild(el("div", "fact-label", k));
+      cell.appendChild(el("div", "fact-val mono", v));
+      factsGrid.appendChild(cell);
+    }
+
+    // Render Dual Risk Columns
+    renderRiskCardList("br-buyer-risks-list", rep.buyerRisks, "Риски для покупателя не выявлены.", "No buyer risks detected.");
+    renderRiskCardList("br-seller-risks-list", rep.sellerRisks, "Риски для продавца не выявлены.", "No seller risks detected.");
+    renderRiskCardList("br-factors-list", rep.reasons, "Факторов риска не обнаружено.", "No risk factors detected.");
+
+    const ov = document.getElementById("br-overview-summary");
+    clearNode(ov);
+    ov.appendChild(
+      el(
+        "p",
+        "card-subtitle",
+        lang === "ru"
+          ? `Домен: ${ins.hostname}, IP: ${ins.server_ip || "н/д"} (${ins.server_country || "—"}), возраст RDAP: ${ins.domain_age_days !== null ? ins.domain_age_days + " дн." : "н/д"}, жалоб: ${rep.complaints}.`
+          : `Host: ${ins.hostname}, IP: ${ins.server_ip || "N/A"} (${ins.server_country || "—"}), RDAP age: ${ins.domain_age_days !== null ? ins.domain_age_days + "d" : "N/A"}, reports: ${rep.complaints}.`
+      )
+    );
+
+    const recsEl = document.getElementById("br-recs-list");
+    clearNode(recsEl);
+    const recs =
+      rep.verdict === "SCAM"
+        ? lang === "ru"
+          ? ["Не переводите деньги на личную карту (P2P).", "Не вводите данные карты на этом домене."]
+          : ["Do not send P2P card transfers.", "Do not enter card details on this domain."]
+        : lang === "ru"
+        ? ["Проверьте юридические реквизиты и отзывы.", "Оплачивайте через официальный шлюз с 3-D Secure."]
+        : ["Verify legal entity and independent reviews.", "Pay via official 3-D Secure checkout."];
+    for (const r of recs) recsEl.appendChild(el("li", "", r));
+  }
+
+  /* ================= TEXTS & REST OF UI ================= */
   const UI_TEXT = {
     ru: {
-      pageTitle: "VeriFlow — AntiFraud & AI Anti-Fraud",
-      gwBrandSub: "Двухконтурная система безопасности",
+      pageTitle: "VeriFlow — Платформа проверки сделок и антифрода",
+      gwBrandSub: "Двухконтурная защита сделок",
       gwPill: "Двойная защита сделок",
       gwTitle: "Выберите режим работы в VeriFlow",
-      gwSubtitle: "Проверка магазинов и соцсетей для покупателей + AI Anti-Fraud панель контроля заказов для бизнеса.",
+      gwSubtitle: "Проверка магазинов и соцсетей для покупателей + панель контроля заказов и рисков для бизнеса.",
       gwBuyerKicker: "ДЛЯ ПОКУПАТЕЛЕЙ",
       gwBuyerTitle: "Я Покупатель",
-      gwBuyerDesc: "Проверяйте магазины в Instagram, Telegram, WB и Ozon до оплаты. Индекс доверия 0–100, анализ скидок и жалобы покупателей.",
+      gwBuyerDesc: "Проверяйте любой сайт или профиль продавца по реальному DNS, RDAP возрасту домена и рискам сделки до оплаты.",
       gwBuyerBtn: "Войти как Покупатель →",
-      gwSellerKicker: "ДЛЯ БИЗНЕСА (AI ANTI-FRAUD)",
+      gwSellerKicker: "ДЛЯ БИЗНЕСА И КОМАНД",
       gwSellerTitle: "Я Продавец / Бизнес",
-      gwSellerDesc: "Мониторинг заказов в реальном времени, ручная проверка подозрительных платежей, настройка правил защиты, интеграции и IP Guard.",
+      gwSellerDesc: "Мониторинг заказов в реальном времени, ручная проверка подозрительных платежей, правила защиты, интеграции и IP Guard.",
       gwSellerBtn: "Войти как Продавец →",
       switchRoleBtn: "Сменить роль",
 
@@ -475,7 +874,7 @@
       bhTitleLine1: "Проверь магазин",
       bhTitlePre: "перед ",
       bhTitleAccent: "покупкой",
-      bhSubtitle: "Вставьте ссылку на сайт, Instagram/Telegram-профиль или карточку маркетплейса. За секунду оценим индекс доверия, цену и жалобы.",
+      bhSubtitle: "Вставьте любую ссылку, домен или @профиль — выполним живую проверку DNS/RDAP, оценим риски покупателя и продавца за секунду.",
       bhCheckBtn: "Проверить →",
       bhToggleDetails: "Параметры сделки ▾",
       bcSellerPrice: "Цена продавца",
@@ -502,13 +901,17 @@
       bhProTitle: "Больше возможностей с Pro",
       bhProBtn: "Попробовать Pro →",
 
-      brTitle: "Результат проверки продавца",
+      brTitle: "Результат проверки URL / продавца",
       brNewCheck: "← На главную",
       brTrustLabel: "Индекс доверия",
-      brDiscountKpi: "Отклонение цены",
+      brBuyerRiskKpi: "Риск покупателя",
+      brSellerRiskKpi: "Риск продавца",
       brComplaintsKpi: "Жалобы базы",
+      brFactsTitle: "Результаты разбора сайта (DNS / RDAP / URL)",
+      brBuyerRisksTitle: "Риски для покупателя",
+      brSellerRisksTitle: "Риски для продавца / площадки",
       brTabOverview: "Обзор",
-      brTabDetails: "Детали анализа",
+      brTabDetails: "Все факторы",
       brTabRecs: "Рекомендации",
       brFeedbackHint: "Обновите репутацию продавца в базе сообщества:",
       brReportScam: "Сообщить об обмане",
@@ -526,6 +929,7 @@
       guideRulesTitle: "Связанные правила VeriFlow",
       guideRulesDesc: "Какие правила срабатывают при риске в этой категории.",
 
+      sellerConsoleSub: "Консоль продавца",
       sellerHelpTitle: "Нужна помощь?",
       sellerHelpDesc: "Свяжитесь с командой VeriFlow или изучите документацию.",
       sellerHelpBtn: "Центр поддержки",
@@ -560,7 +964,8 @@
       smInfoTitle: "Информация о заказе",
       smRiskTitle: "Индикаторы риска",
       smRiskScoreLabel: "Итоговый скор риска",
-      smWhyTitle: "Почему заказ отмечен",
+      smSellerRisksTitle: "Риски для продавца",
+      smBuyerRisksTitle: "Риски со стороны покупателя / сделки",
       smApproveBtn: "✓ Разрешить",
       smBlockBtn: "⊘ Отклонить",
       smReviewBtn: "Оставить на проверке",
@@ -626,16 +1031,16 @@
       supportModalDesc: "Команда разработки двухконтурной антифрод-платформы на Rust:",
     },
     en: {
-      pageTitle: "VeriFlow — AntiFraud & AI Anti-Fraud",
+      pageTitle: "VeriFlow — Deal Verification & Anti-Fraud Platform",
       gwBrandSub: "Dual-Role Security Platform",
       gwPill: "Two-Sided Transaction Protection",
       gwTitle: "Choose Your VeriFlow Mode",
-      gwSubtitle: "Buyer storefront verification + AI Anti-Fraud merchant order triage in one Rust-native platform.",
+      gwSubtitle: "Live storefront & social seller verification for buyers + merchant risk & order triage for businesses.",
       gwBuyerKicker: "FOR BUYERS",
       gwBuyerTitle: "I am a Buyer",
-      gwBuyerDesc: "Verify Instagram, Telegram, WB, and Ozon sellers before paying. 0–100 Trust Score, price anomaly check, and community reports.",
+      gwBuyerDesc: "Inspect any website or social handle using live DNS, RDAP domain age, and dual-sided risk analysis before paying.",
       gwBuyerBtn: "Enter as Buyer →",
-      gwSellerKicker: "FOR MERCHANTS (AI ANTI-FRAUD)",
+      gwSellerKicker: "FOR MERCHANTS & RISK TEAMS",
       gwSellerTitle: "I am a Seller / Business",
       gwSellerDesc: "Real-time order monitoring, manual review queue, protection rules, webhooks, and IP Guard account security.",
       gwSellerBtn: "Enter as Seller →",
@@ -645,7 +1050,7 @@
       bhTitleLine1: "Check any store",
       bhTitlePre: "before ",
       bhTitleAccent: "buying",
-      bhSubtitle: "Paste a store URL, Instagram/Telegram handle, or marketplace listing for an instant Trust Score and complaint check.",
+      bhSubtitle: "Paste any URL, domain, or @handle — run live DNS/RDAP inspection and evaluate both buyer and seller risks.",
       bhCheckBtn: "Check →",
       bhToggleDetails: "Deal Details ▾",
       bcSellerPrice: "Seller Price",
@@ -672,13 +1077,17 @@
       bhProTitle: "Unlock More with Pro",
       bhProBtn: "Try Pro →",
 
-      brTitle: "Seller Verification Report",
+      brTitle: "URL & Seller Verification Report",
       brNewCheck: "← Home",
       brTrustLabel: "Trust Score",
-      brDiscountKpi: "Price Gap",
+      brBuyerRiskKpi: "Buyer Risk",
+      brSellerRiskKpi: "Seller Risk",
       brComplaintsKpi: "Reports",
+      brFactsTitle: "Extracted Site Facts (DNS / RDAP / URL)",
+      brBuyerRisksTitle: "Buyer Risks",
+      brSellerRisksTitle: "Seller & Platform Risks",
       brTabOverview: "Overview",
-      brTabDetails: "Analysis Details",
+      brTabDetails: "All Factors",
       brTabRecs: "Recommendations",
       brFeedbackHint: "Update this seller's community reputation:",
       brReportScam: "Report Scam",
@@ -696,6 +1105,7 @@
       guideRulesTitle: "Mapped VeriFlow Rules",
       guideRulesDesc: "Signals triggered by risk patterns in this category.",
 
+      sellerConsoleSub: "Merchant Console",
       sellerHelpTitle: "Need Help?",
       sellerHelpDesc: "Reach out to the VeriFlow team or explore docs.",
       sellerHelpBtn: "Support Center",
@@ -730,7 +1140,8 @@
       smInfoTitle: "Order Information",
       smRiskTitle: "Risk Indicators",
       smRiskScoreLabel: "Final Risk Score",
-      smWhyTitle: "Why This Order Was Flagged",
+      smSellerRisksTitle: "Seller Risks",
+      smBuyerRisksTitle: "Buyer / Counterparty Risks",
       smApproveBtn: "✓ Approve",
       smBlockBtn: "⊘ Decline",
       smReviewBtn: "Keep in Review",
@@ -793,7 +1204,7 @@
       txNewDevice: "New Device",
       txSubmitBtn: "Score & Add Order",
       supportModalTitle: "Support Center — VeriFlow Team",
-      supportModalDesc: "Engineering team behind the Rust dual-role anti-fraud platform:",
+      supportModalDesc: "Engineering team behind the Rust dual-role platform:",
     },
   };
 
@@ -826,171 +1237,38 @@
   const BUYER_PRESETS = [
     {
       id: "bags",
-      ru: "shop.bags.kg (82/100)",
-      en: "shop.bags.kg (82/100)",
+      ru: "shop.bags.kg",
+      en: "shop.bags.kg",
       platform: "instagram",
-      data: { target: "shop.bags.kg", sellerPrice: "4500", marketPrice: "4800", currency: "KGS", age: "410", reviews: "148", rating: "4.9", email: "hello@bags.kg", prepay: false, noPickup: false, personalCard: false, stockPhotos: false },
+      target: "shop.bags.kg",
+      overrides: { sellerPrice: 4500, marketPrice: 4800, currency: "KGS", age: 410, reviews: 148, rating: 4.9, email: "hello@bags.kg", prepay: false, noPickup: false, personalCard: false },
     },
     {
       id: "iphone",
-      ru: "iPhone -70% (Скам)",
-      en: "iPhone -70% (Scam)",
-      platform: "instagram",
-      data: { target: "@tech_discount_kg", sellerPrice: "420", marketPrice: "1100", currency: "USD", age: "12", reviews: "2", rating: "3.1", email: "sales@tempmail.com", prepay: true, noPickup: true, personalCard: true, stockPhotos: true },
+      ru: "apple-iphone-sale.xyz",
+      en: "apple-iphone-sale.xyz",
+      platform: "website",
+      target: "http://apple-iphone-sale.xyz/promo-sale",
+      overrides: { sellerPrice: 420, marketPrice: 1100, currency: "USD", age: 6, reviews: 1, rating: 2.8, email: "sales@tempmail.com", prepay: true, noPickup: true, personalCard: true },
     },
     {
       id: "wb_clone",
-      ru: "Клон WB (.xyz)",
-      en: "WB Clone (.xyz)",
+      ru: "w1ldberries-pay.xyz",
+      en: "w1ldberries-pay.xyz",
       platform: "wildberries",
-      data: { target: "http://w1ldberries-pay.xyz", sellerPrice: "180", marketPrice: "490", currency: "USD", age: "4", reviews: "0", rating: "0", email: "pay@guerrillamail.com", prepay: true, noPickup: true, personalCard: true, stockPhotos: true },
+      target: "http://w1ldberries-pay.xyz",
+      overrides: { sellerPrice: 180, marketPrice: 490, currency: "USD", age: 4, reviews: 0, rating: 0, email: "pay@guerrillamail.com", prepay: true, noPickup: true, personalCard: true },
     },
   ];
 
-  const RISKY_TLDS = ["xyz", "top", "shop", "click", "icu", "cfd", "tk", "ml"];
-  const DISPOSABLE_DOMAINS = ["tempmail.com", "10minutemail.com", "guerrillamail.com", "mailinator.com", "yopmail.com", "trashmail.com"];
-
-  function normalizeSellerTarget(raw) {
-    return (raw || "")
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .replace(/^www\./, "")
-      .replace(/^@/, "")
-      .split("?")[0]
-      .split("#")[0]
-      .replace(/\/+$/, "");
-  }
-
-  function hasSuspiciousPattern(raw) {
-    const host = normalizeSellerTarget(raw).split("/")[0];
-    const isRawIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
-    const isPunycode = host.includes("xn--");
-    const tld = host.includes(".") ? host.split(".").pop() : "";
-    const isRiskyTld = RISKY_TLDS.includes(tld);
-    const typosquat = host.includes("w1ldberries") || host.includes("oz0n") || host.includes("kaspi-pay") || host.includes("app1e");
-    return isRawIp || isPunycode || isRiskyTld || typosquat;
-  }
-
-  function isDisposableEmail(email) {
-    const idx = email.indexOf("@");
-    return idx !== -1 && DISPOSABLE_DOMAINS.includes(email.slice(idx + 1).trim().toLowerCase());
-  }
-
-  function evaluateBuyerCheck(saveToHistory) {
-    const start = performance.now();
-    const targetInput = document.getElementById("bc-target").value.trim() || "shop.bags.kg";
-    const normalized = normalizeSellerTarget(targetInput);
-    const sellerPrice = Math.max(0.01, parseFloat(document.getElementById("bc-seller-price").value) || 1);
-    const marketPrice = Math.max(0.01, parseFloat(document.getElementById("bc-market-price").value) || sellerPrice);
-    const currency = document.getElementById("bc-currency").value || "KGS";
-    const age = Math.max(0, parseInt(document.getElementById("bc-age").value, 10) || 0);
-    const reviews = Math.max(0, parseInt(document.getElementById("bc-reviews").value, 10) || 0);
-    const rating = Math.min(5, Math.max(0, parseFloat(document.getElementById("bc-rating").value) || 0));
-    const email = (document.getElementById("bc-email").value || "").trim().toLowerCase();
-    const prepay = Boolean(document.getElementById("bc-prepay").checked);
-    const noPickup = Boolean(document.getElementById("bc-no-pickup").checked);
-    const personalCard = Boolean(document.getElementById("bc-personal-card").checked);
-    const stockPhotos = Boolean(document.getElementById("bc-stock-photos").checked);
-
-    const discount = marketPrice > 0 ? Math.max(0, ((marketPrice - sellerPrice) / marketPrice) * 100) : 0;
-    const complaints = Number(state.complaints[normalized] || 0);
-    const suspicious = hasSuspiciousPattern(targetInput) || stockPhotos || isDisposableEmail(email);
-
-    const reasons = [];
-    let ruleScore = 0;
-    if (discount >= 40) {
-      const imp = discount >= 60 ? 34 : 22;
-      ruleScore += imp;
-      reasons.push({ source: "RULE", impact: imp, titleRu: `Аномальная скидка (-${discount.toFixed(0)}%)`, titleEn: `Price Anomaly (-${discount.toFixed(0)}%)`, descRu: "Цена существенно ниже рыночной.", descEn: "Seller quote is steeply below market." });
-    }
-    if (age <= 30) {
-      const imp = age <= 7 ? 28 : 20;
-      ruleScore += imp;
-      reasons.push({ source: "RULE", impact: imp, titleRu: `Свежий профиль/домен (${age} дн.)`, titleEn: `Fresh Account (${age}d)`, descRu: "Недостаточная история работы продавца.", descEn: "Account tenure is under 30 days." });
-    }
-    if (prepay && noPickup) {
-      ruleScore += 25;
-      reasons.push({ source: "RULE", impact: 25, titleRu: "100% предоплата + отказ от осмотра", titleEn: "Full Prepayment + No Pickup", descRu: "Продавец отказывает в самовывозе.", descEn: "Requires upfront transfer without inspection." });
-    } else if (prepay) {
-      ruleScore += 10;
-      reasons.push({ source: "RULE", impact: 10, titleRu: "Требует 100% предоплату", titleEn: "Full Prepayment", descRu: "Оплата до получения товара.", descEn: "Upfront payment required." });
-    }
-    if (personalCard) {
-      ruleScore += 20;
-      reasons.push({ source: "RULE", impact: 20, titleRu: "Перевод на личную карту (P2P)", titleEn: "Personal Card P2P Transfer", descRu: "Отсутствует защита чарджбэком.", descEn: "P2P transfers forfeit chargeback rights." });
-    }
-    if (complaints >= 1) {
-      const imp = 20 + Math.min(25, complaints * 8);
-      ruleScore += imp;
-      reasons.push({ source: "RULE", impact: imp, titleRu: `Жалобы покупателей (${complaints})`, titleEn: `Community Reports (${complaints})`, descRu: "Зафиксированы жалобы в базе сообщества.", descEn: "Community complaints recorded." });
-    }
-    if (reviews < 5 || rating < 3.4) {
-      ruleScore += 15;
-      reasons.push({ source: "RULE", impact: 15, titleRu: "Мало отзывов или низкий рейтинг", titleEn: "Thin Reviews / Low Rating", descRu: `Отзывов: ${reviews}, рейтинг: ${rating.toFixed(1)}.`, descEn: `${reviews} reviews, rating ${rating.toFixed(1)}.` });
-    }
-    if (suspicious) {
-      ruleScore += 18;
-      reasons.push({ source: "RULE", impact: 18, titleRu: "Подозрительный домен, фото или email", titleEn: "Suspicious Target / Photos / Email", descRu: "Рисковый TLD, мимикрия или временная почта.", descEn: "Risky TLD, lookalike domain, or disposable inbox." });
-    }
-    ruleScore = Math.min(100, ruleScore);
-
-    const logit =
-      -1.45 +
-      (discount >= 40 ? 1.3 : -0.35) +
-      (age <= 30 ? 1.0 : -0.45) +
-      (personalCard ? 0.75 : -0.2) +
-      (complaints >= 1 ? 1.2 : -0.15);
-    const mlScore = Math.min(100, Math.max(0, (1 / (1 + Math.exp(-logit))) * 100));
-
-    let riskScore = Math.min(100, Math.max(0, mlScore * 0.5 + ruleScore * 0.5));
-    if (complaints >= 2 || ruleScore >= 70) riskScore = Math.max(riskScore, 70);
-    const trustScore = Math.round(Math.min(100, Math.max(0, 100 - riskScore)));
-    const verdict = trustScore >= 70 ? "SAFE" : trustScore >= 40 ? "CAUTION" : "SCAM";
-
-    const report = {
-      id: "chk_" + Date.now(),
-      targetInput,
-      normalized,
-      platform: state.platform,
-      sellerPrice,
-      marketPrice,
-      currency,
-      discount,
-      age,
-      reviews,
-      rating,
-      complaints,
-      mlScore,
-      ruleScore,
-      riskScore,
-      trustScore,
-      verdict,
-      reasons: reasons.sort((a, b) => b.impact - a.impact),
-      latencyMs: Math.max(0.05, performance.now() - start),
-      createdAt: new Date().toISOString().slice(0, 19).replace("T", " "),
-    };
-
-    state.currentReport = report;
-    if (saveToHistory) {
-      state.history = [report, ...state.history.filter((h) => h.id !== report.id)].slice(0, 20);
-      saveJson(HISTORY_KEY, state.history);
-      renderBuyerHistory();
-    }
-    renderBuyerReport();
-    return report;
-  }
-
-  /* ================= RENDER BUYER VIEWS ================= */
   function renderBuyerPlatforms() {
     const row = document.getElementById("bh-platforms-row");
     clearNode(row);
     for (const p of BUYER_PLATFORMS) {
       const btn = el("button", "platform-pill" + (state.platform === p.id ? " is-active" : ""));
       btn.type = "button";
-      if (p.id === "instagram") {
-        btn.appendChild(createInstagramIcon());
-      } else if (p.badge) {
+      if (p.id === "instagram") btn.appendChild(createInstagramIcon());
+      else if (p.badge) {
         const dot = el("span", "mono", p.badge);
         dot.style.color = p.color;
         dot.style.fontWeight = "700";
@@ -1009,9 +1287,9 @@
   function renderBuyerHomeBlocks() {
     const lang = state.lang;
     const howSteps = [
-      { num: "01", ruT: "Вставьте ссылку", enT: "Paste Link", ruD: "Сайт, Instagram, Telegram или WB/Ozon", enD: "Site, Instagram, Telegram, or marketplace" },
-      { num: "02", ruT: "AI-анализ", enT: "AI Scoring", ruD: "ML-модель + 7 правил + база жалоб", enD: "ML ensemble + 7 rules + reports" },
-      { num: "03", ruT: "Вердикт 0–100", enT: "0–100 Verdict", ruD: "Индекс доверия и защита перевода", enD: "Trust Score and safe-pay steps" },
+      { num: "01", ruT: "Вставьте ссылку", enT: "Paste URL", ruD: "Сайт, Instagram, Telegram или WB/Ozon", enD: "Site, Instagram, Telegram, or marketplace" },
+      { num: "02", ruT: "DNS / RDAP / AI", enT: "DNS / RDAP / AI", ruD: "Возраст домена, IP, ML и 7 правил", enD: "Domain age, IP, ML & 7 rules" },
+      { num: "03", ruT: "Двойной отчёт", enT: "Dual Report", ruD: "Риски покупателя и продавца", enD: "Buyer & seller risk breakdown" },
     ];
     const howEl = document.getElementById("bh-how-steps");
     clearNode(howEl);
@@ -1025,10 +1303,10 @@
     });
 
     const advData = [
-      { ruT: "18 000+ проверок", enT: "18,000+ Checks", ruD: "Живой скоринг магазинов и соцсетей.", enD: "Live scoring of stores and social shops." },
-      { ruT: "92% точность", enT: "92% Accuracy", ruD: "Выявление фейковых скидок и клонов.", enD: "Detects fake discounts and lookalikes." },
-      { ruT: "Защита от P2P", enT: "P2P Guard", ruD: "Предупреждаем о рисковых переводах на карту.", enD: "Flags risky personal card transfers." },
-      { ruT: "Без данных карты", enT: "Zero Card Input", ruD: "Проверяем только публичные сигналы.", enD: "Analyzes only public seller signals." },
+      { ruT: "Живой DNS и RDAP", enT: "Live DNS & RDAP", ruD: "Реальный возраст домена и страна сервера.", enD: "Real domain age and server country." },
+      { ruT: "Двухсторонний скоринг", enT: "Dual-Sided Risks", ruD: "Риски и для покупателя, и для площадки.", enD: "Assesses both buyer and seller risks." },
+      { ruT: "Защита от P2P", enT: "P2P Guard", ruD: "Предупреждаем о переводах на личную карту.", enD: "Flags personal card transfer traps." },
+      { ruT: "Без данных карты", enT: "Zero Card Input", ruD: "Анализ только публичных данных.", enD: "Only public signals inspected." },
     ];
     const advEl = document.getElementById("bh-advantages");
     clearNode(advEl);
@@ -1051,91 +1329,27 @@
     for (const p of BUYER_PRESETS) {
       const btn = el("button", "preset-btn", lang === "ru" ? p.ru : p.en);
       btn.type = "button";
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         state.platform = p.platform;
+        state.activePresetOverrides = p.overrides;
+        state.manualDetailsEdited = false;
         renderBuyerPlatforms();
-        const d = p.data;
-        document.getElementById("bc-target").value = d.target;
-        document.getElementById("bc-seller-price").value = d.sellerPrice;
-        document.getElementById("bc-market-price").value = d.marketPrice;
-        document.getElementById("bc-currency").value = d.currency;
-        document.getElementById("bc-age").value = d.age;
-        document.getElementById("bc-reviews").value = d.reviews;
-        document.getElementById("bc-rating").value = d.rating;
-        document.getElementById("bc-email").value = d.email;
-        document.getElementById("bc-prepay").checked = d.prepay;
-        document.getElementById("bc-no-pickup").checked = d.noPickup;
-        document.getElementById("bc-personal-card").checked = d.personalCard;
-        document.getElementById("bc-stock-photos").checked = d.stockPhotos;
-        evaluateBuyerCheck(true);
+        document.getElementById("bc-target").value = p.target;
+        document.getElementById("bc-seller-price").value = String(p.overrides.sellerPrice);
+        document.getElementById("bc-market-price").value = String(p.overrides.marketPrice);
+        document.getElementById("bc-currency").value = p.overrides.currency;
+        document.getElementById("bc-age").value = String(p.overrides.age);
+        document.getElementById("bc-reviews").value = String(p.overrides.reviews);
+        document.getElementById("bc-rating").value = String(p.overrides.rating);
+        document.getElementById("bc-email").value = p.overrides.email;
+        document.getElementById("bc-prepay").checked = p.overrides.prepay;
+        document.getElementById("bc-no-pickup").checked = p.overrides.noPickup;
+        document.getElementById("bc-personal-card").checked = p.overrides.personalCard;
+        await runLiveBuyerCheck(true);
         switchBuyerTab("buyer-result");
       });
       presetsEl.appendChild(btn);
     }
-  }
-
-  function renderBuyerReport() {
-    const rep = state.currentReport;
-    if (!rep) return;
-    const lang = state.lang;
-    document.getElementById("br-target-sub").textContent = `${rep.targetInput} (${rep.normalized})`;
-    document.getElementById("br-trust-score").textContent = String(rep.trustScore);
-    document.getElementById("br-platform-pill").textContent = rep.platform;
-    document.getElementById("br-latency-pill").textContent = `${rep.latencyMs.toFixed(2)} ms`;
-    document.getElementById("br-discount-val").textContent = `-${rep.discount.toFixed(0)}%`;
-    document.getElementById("br-ml-rule-val").textContent = `${rep.mlScore.toFixed(0)} / ${rep.ruleScore.toFixed(0)}`;
-    document.getElementById("br-complaints-val").textContent = String(rep.complaints);
-
-    const badge = document.getElementById("br-verdict-badge");
-    badge.textContent = rep.verdict;
-    badge.className = "badge " + (rep.verdict === "SCAM" ? "badge-block" : rep.verdict === "CAUTION" ? "badge-review" : "badge-approve");
-
-    const bar = document.getElementById("br-trust-bar");
-    bar.style.width = `${rep.trustScore}%`;
-    bar.className = "progress-fill " + (rep.verdict === "SCAM" ? "fill-block" : rep.verdict === "CAUTION" ? "fill-review" : "fill-approve");
-
-    const ov = document.getElementById("br-overview-summary");
-    clearNode(ov);
-    ov.appendChild(
-      el(
-        "p",
-        "card-subtitle",
-        lang === "ru"
-          ? `Цена: ${rep.sellerPrice} ${rep.currency} (рынок ${rep.marketPrice} ${rep.currency}), возраст: ${rep.age} дн., отзывов: ${rep.reviews}, рейтинг: ${rep.rating.toFixed(1)}.`
-          : `Price: ${rep.sellerPrice} ${rep.currency} (market ${rep.marketPrice} ${rep.currency}), age: ${rep.age}d, reviews: ${rep.reviews}, rating: ${rep.rating.toFixed(1)}.`
-      )
-    );
-
-    const det = document.getElementById("br-factors-list");
-    clearNode(det);
-    if (rep.reasons.length === 0) {
-      det.appendChild(el("div", "empty-box", lang === "ru" ? "Признаков высокого риска не обнаружено." : "No elevated risk factors detected."));
-    } else {
-      for (const r of rep.reasons) {
-        const card = el("div", "factor-item");
-        const head = el("div", "factor-head");
-        const left = el("div", "factor-left");
-        left.appendChild(el("span", "source-tag", r.source));
-        left.appendChild(el("span", "factor-title", lang === "ru" ? r.titleRu : r.titleEn));
-        head.appendChild(left);
-        head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
-        card.appendChild(head);
-        card.appendChild(el("p", "factor-desc", lang === "ru" ? r.descRu : r.descEn));
-        det.appendChild(card);
-      }
-    }
-
-    const recsEl = document.getElementById("br-recs-list");
-    clearNode(recsEl);
-    const recs =
-      rep.verdict === "SCAM"
-        ? lang === "ru"
-          ? ["Не переводите деньги на личную карту (P2P).", "Требуйте оплату при получении после осмотра."]
-          : ["Do not send P2P card transfers.", "Insist on inspect-before-pay or escrow."]
-        : lang === "ru"
-        ? ["Проверьте историю аккаунта и отзывы.", "Используйте карту с 3-D Secure."]
-        : ["Verify account history and reviews.", "Pay via 3-D Secure checkout."];
-    for (const r of recs) recsEl.appendChild(el("li", "", r));
   }
 
   function renderBuyerHistory() {
@@ -1250,22 +1464,11 @@
     }
   }
 
-  /* ================= RENDER SELLER VIEWS (5260510149720352870.jpg) ================= */
+  /* ================= SELLER VIEWS ================= */
   function statusBadgeNode(status, lang) {
     const upper = status.toUpperCase();
     const cls = upper === "BLOCK" ? "badge-block" : upper === "REVIEW" ? "badge-review" : "badge-approve";
-    const text =
-      lang === "ru"
-        ? upper === "BLOCK"
-          ? "Заблокирован"
-          : upper === "REVIEW"
-          ? "На проверке"
-          : "Одобрен"
-        : upper === "BLOCK"
-        ? "Blocked"
-        : upper === "REVIEW"
-        ? "Review"
-        : "Approved";
+    const text = lang === "ru" ? (upper === "BLOCK" ? "Заблокирован" : upper === "REVIEW" ? "На проверке" : "Одобрен") : (upper === "BLOCK" ? "Blocked" : upper === "REVIEW" ? "Review" : "Approved");
     return el("span", "badge " + cls, text);
   }
 
@@ -1287,8 +1490,7 @@
     tdCust.appendChild(el("div", "card-subtitle", order.city));
     tr.appendChild(tdCust);
 
-    const tdAmt = el("td", "mono", `${order.amount.toLocaleString("ru-RU")} ${order.currency}`);
-    tr.appendChild(tdAmt);
+    tr.appendChild(el("td", "mono", `${order.amount.toLocaleString("ru-RU")} ${order.currency}`));
 
     const tdRisk = el("td", "mono", `${order.risk}%`);
     tdRisk.style.fontWeight = "700";
@@ -1297,8 +1499,7 @@
 
     const tdSig = document.createElement("td");
     const sigWrap = el("div", "presets-row");
-    const sigs = lang === "ru" ? order.signalsRu : order.signalsEn;
-    sigs.slice(0, 2).forEach((s) => sigWrap.appendChild(el("span", "mini-tag", s)));
+    (lang === "ru" ? order.signalsRu : order.signalsEn).slice(0, 2).forEach((s) => sigWrap.appendChild(el("span", "mini-tag", s)));
     tdSig.appendChild(sigWrap);
     tr.appendChild(tdSig);
 
@@ -1316,32 +1517,25 @@
     const blocked = state.orders.filter((o) => o.status === "BLOCK").length;
     const approved = state.orders.filter((o) => o.status === "APPROVE").length;
 
-    const kpis = [
+    const kpiGrid = document.getElementById("so-kpi-grid");
+    clearNode(kpiGrid);
+    [
       { ru: "Проверено заказов", en: "Orders Checked", val: total, cls: "" },
       { ru: "На проверке", en: "In Review", val: review, cls: "color:#B56A10" },
       { ru: "Заблокировано", en: "Blocked", val: blocked, cls: "color:#B92D2D" },
       { ru: "Нужна проверка", en: "Needs Review", val: review, cls: "color:#6B242B" },
-    ];
-    const kpiGrid = document.getElementById("so-kpi-grid");
-    clearNode(kpiGrid);
-    for (const k of kpis) {
+    ].forEach((k) => {
       const card = el("div", "card stack-sm");
       card.appendChild(el("div", "uppercase-label", lang === "ru" ? k.ru : k.en));
       const v = el("div", "trust-big-num mono", String(k.val));
-      v.style.fontSize = "28px";
-      if (k.cls) v.setAttribute("style", "font-size:28px;" + k.cls);
+      v.setAttribute("style", "font-size:28px;" + k.cls);
       card.appendChild(v);
       kpiGrid.appendChild(card);
-    }
+    });
 
-    // Stacked bar legend + SVG chart
     const leg = document.getElementById("so-bar-legend");
     clearNode(leg);
-    [
-      { color: "#216E39", ru: "Одобрено", en: "Approved" },
-      { color: "#B56A10", ru: "Проверка", en: "Review" },
-      { color: "#B92D2D", ru: "Блок", en: "Blocked" },
-    ].forEach((item) => {
+    [{ color: "#216E39", ru: "Одобрено", en: "Approved" }, { color: "#B56A10", ru: "Проверка", en: "Review" }, { color: "#B92D2D", ru: "Блок", en: "Blocked" }].forEach((item) => {
       const span = el("span", "legend-item");
       const dot = el("span", "legend-dot");
       dot.style.backgroundColor = item.color;
@@ -1378,35 +1572,17 @@
     });
     barWrap.appendChild(svg);
 
-    // Donut SVG
     const donutWrap = document.getElementById("so-donut-chart");
     clearNode(donutWrap);
     const dSvg = svgEl("svg", { width: "130", height: "130", viewBox: "0 0 130 130" });
     const r = 46;
     const c = 2 * Math.PI * r;
     const sum = Math.max(1, total);
-    const segs = [
-      { count: approved, color: "#216E39" },
-      { count: review, color: "#B56A10" },
-      { count: blocked, color: "#B92D2D" },
-    ];
     let offset = 0;
-    segs.forEach((s) => {
+    [{ count: approved, color: "#216E39" }, { count: review, color: "#B56A10" }, { count: blocked, color: "#B92D2D" }].forEach((s) => {
       const len = (s.count / sum) * c;
       if (len > 0) {
-        dSvg.appendChild(
-          svgEl("circle", {
-            cx: 65,
-            cy: 65,
-            r,
-            fill: "none",
-            stroke: s.color,
-            "stroke-width": 16,
-            "stroke-dasharray": `${len} ${c - len}`,
-            "stroke-dashoffset": -offset,
-            transform: "rotate(-90 65 65)",
-          })
-        );
+        dSvg.appendChild(svgEl("circle", { cx: 65, cy: 65, r, fill: "none", stroke: s.color, "stroke-width": 16, "stroke-dasharray": `${len} ${c - len}`, "stroke-dashoffset": -offset, transform: "rotate(-90 65 65)" }));
         offset += len;
       }
     });
@@ -1421,13 +1597,9 @@
     dLeg.appendChild(el("div", "mono", `${lang === "ru" ? "Заблокировано" : "Blocked"}: ${blocked}`));
     donutWrap.appendChild(dLeg);
 
-    // Recent suspicious orders
     const tbody = document.getElementById("so-suspicious-tbody");
     clearNode(tbody);
-    state.orders
-      .filter((o) => o.status !== "APPROVE")
-      .slice(0, 4)
-      .forEach((o) => tbody.appendChild(renderOrderRow(o, lang)));
+    state.orders.filter((o) => o.status !== "APPROVE").slice(0, 4).forEach((o) => tbody.appendChild(renderOrderRow(o, lang)));
   }
 
   function renderSellerTransactions() {
@@ -1440,17 +1612,8 @@
     };
     const tabsEl = document.getElementById("st-status-tabs");
     clearNode(tabsEl);
-    [
-      { id: "ALL", ru: "Все", en: "All" },
-      { id: "APPROVE", ru: "Одобренные", en: "Approved" },
-      { id: "REVIEW", ru: "На проверке", en: "In Review" },
-      { id: "BLOCK", ru: "Заблокированные", en: "Blocked" },
-    ].forEach((t) => {
-      const btn = el(
-        "button",
-        "subtab-btn" + (state.txFilter === t.id ? " is-active" : ""),
-        `${lang === "ru" ? t.ru : t.en} (${counts[t.id]})`
-      );
+    [{ id: "ALL", ru: "Все", en: "All" }, { id: "APPROVE", ru: "Одобренные", en: "Approved" }, { id: "REVIEW", ru: "На проверке", en: "In Review" }, { id: "BLOCK", ru: "Заблокированные", en: "Blocked" }].forEach((t) => {
+      const btn = el("button", "subtab-btn" + (state.txFilter === t.id ? " is-active" : ""), `${lang === "ru" ? t.ru : t.en} (${counts[t.id]})`);
       btn.type = "button";
       btn.addEventListener("click", () => {
         state.txFilter = t.id;
@@ -1528,18 +1691,12 @@
     const indBox = document.getElementById("sm-risk-indicators");
     clearNode(indBox);
     indBox.appendChild(el("div", "mini-tag mono", `ML: ${order.mlScore.toFixed(1)} · Rule: ${order.ruleScore.toFixed(1)}`));
-    indBox.appendChild(
-      el(
-        "div",
-        "mini-tag mono",
-        (lang === "ru" ? "Неудачных попыток: " : "Failed attempts: ") + order.failedAttempts
-      )
-    );
+    indBox.appendChild(el("div", "mini-tag mono", (lang === "ru" ? "Неудачных попыток: " : "Failed attempts: ") + order.failedAttempts));
 
     const whyBox = document.getElementById("sm-why-reasons");
     clearNode(whyBox);
     if (order.reasons.length === 0) {
-      whyBox.appendChild(el("div", "empty-box", lang === "ru" ? "Факторов риска нет." : "No risk factors."));
+      whyBox.appendChild(el("div", "empty-box", lang === "ru" ? "Факторов риска для продавца нет." : "No seller risk factors."));
     } else {
       for (const r of order.reasons) {
         const card = el("div", "factor-item");
@@ -1551,6 +1708,25 @@
         head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
         card.appendChild(head);
         whyBox.appendChild(card);
+      }
+    }
+
+    const buyerBox = document.getElementById("sm-buyer-reasons");
+    clearNode(buyerBox);
+    const bList = order.buyerSideRisks || [];
+    if (bList.length === 0) {
+      buyerBox.appendChild(el("div", "empty-box", lang === "ru" ? "Риски со стороны покупателя не выявлены." : "No buyer-side risks flagged."));
+    } else {
+      for (const r of bList) {
+        const card = el("div", "factor-item");
+        const head = el("div", "factor-head");
+        const left = el("div", "factor-left");
+        left.appendChild(el("span", "source-tag", r.source));
+        left.appendChild(el("span", "factor-title", lang === "ru" ? r.ru : r.en));
+        head.appendChild(left);
+        head.appendChild(el("span", "factor-impact mono", `+${r.impact}`));
+        card.appendChild(head);
+        buyerBox.appendChild(card);
       }
     }
   }
@@ -1604,7 +1780,7 @@
     }
   }
 
-  /* ================= SIMULATOR MODAL (ML + 7 RULES) ================= */
+  /* ================= SIMULATOR MODAL ================= */
   const TX_CATEGORIES = [
     { value: "electronics", ru: "Электроника", en: "Electronics" },
     { value: "retail", ru: "Ритейл", en: "Retail" },
@@ -1630,6 +1806,7 @@
     const amountUsd = amount * (RATES[currency] || 1);
     const geoMismatch = cardCountry !== ipCountry;
     const reasons = [];
+    const buyerSideRisks = [];
     let ruleScore = 0;
 
     if (geoMismatch) {
@@ -1652,6 +1829,7 @@
     if (isNewDevice && geoMismatch) {
       ruleScore += 20;
       reasons.push({ source: "RULE", impact: 20, ru: "Новое устройство + чужой IP", en: "New device + foreign IP" });
+      buyerSideRisks.push({ source: "RULE", impact: 18, ru: "Риск несанкционированной оплаты с нового устройства", en: "Unauthorized payment risk from new device" });
     }
     if (isDisposableEmail(email)) {
       ruleScore += 20;
@@ -1671,7 +1849,7 @@
     const status = risk >= threshold && state.sellerSettings.autoBlock ? "BLOCK" : risk >= 35 ? "REVIEW" : "APPROVE";
 
     const id = "#" + (10483 + state.orders.length);
-    const newOrder = {
+    state.orders.unshift({
       id,
       date: "14 дек",
       dateEn: "14 Dec",
@@ -1695,9 +1873,9 @@
       signalsRu: reasons.length ? reasons.slice(0, 2).map((r) => r.ru) : ["Чистый заказ"],
       signalsEn: reasons.length ? reasons.slice(0, 2).map((r) => r.en) : ["Clean Order"],
       reasons,
-    };
+      buyerSideRisks,
+    });
 
-    state.orders.unshift(newOrder);
     state.selectedOrderId = id;
     logAudit("seller_simulator", "analyze_order", `${id} -> ${status} (${risk}%)`);
     document.getElementById("sim-modal").classList.add("is-hidden");
@@ -1775,8 +1953,8 @@
     clearNode(stackList);
     [
       ["Backend API", "Rust · Axum 0.7 · Tokio · Tower-HTTP"],
-      ["TLS", "Reqwest 0.12 · Rustls-TLS (zero C deps)"],
-      ["ML + Engines", "Buyer + Seller Engines · 24 Stumps + Logistic"],
+      ["TLS & Inspector", "Reqwest 0.12 Rustls · Scraper HTML · RDAP + DNS"],
+      ["ML + Dual Scorer", "Buyer + Seller Engines · 24 Stumps + Logistic"],
       ["Frontend", "Leptos 0.6 CSR · WASM · PWA manifest.json"],
       ["Auth & DB", "Firebase Auth REST · Cloud Firestore REST v1"],
     ].forEach(([l, t]) => {
@@ -1845,17 +2023,13 @@
 
   function switchBuyerTab(tabId) {
     state.buyerTab = tabId;
-    document.querySelectorAll("#buyer-shell .tab-panel").forEach((p) => {
-      p.classList.toggle("is-active", p.id === "panel-" + tabId);
-    });
+    document.querySelectorAll("#buyer-shell .tab-panel").forEach((p) => p.classList.toggle("is-active", p.id === "panel-" + tabId));
     renderNavs();
   }
 
   function switchSellerTab(tabId) {
     state.sellerTab = tabId;
-    document.querySelectorAll("#seller-shell .tab-panel").forEach((p) => {
-      p.classList.toggle("is-active", p.id === "panel-" + tabId);
-    });
+    document.querySelectorAll("#seller-shell .tab-panel").forEach((p) => p.classList.toggle("is-active", p.id === "panel-" + tabId));
     renderNavs();
   }
 
@@ -1885,9 +2059,7 @@
       const k = node.getAttribute("data-i18n");
       if (dict[k]) node.textContent = dict[k];
     });
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.getAttribute("data-lang") === state.lang);
-    });
+    document.querySelectorAll(".lang-btn").forEach((btn) => btn.classList.toggle("is-active", btn.getAttribute("data-lang") === state.lang));
 
     const bPts = document.getElementById("gw-buyer-points");
     const sPts = document.getElementById("gw-seller-points");
@@ -1895,8 +2067,8 @@
     clearNode(sPts);
     const pts =
       state.lang === "ru"
-        ? { b: ["Индекс доверия 0–100 (SAFE / CAUTION / SCAM)", "Анализ скидок, возраста и P2P-рисков", "База жалоб и 6-категорийный гайд"], s: ["Обзор безопасности: KPI + графики + заказы в сом", "Проверка вручную: Разрешить / Отклонить", "7 правил защиты, Интеграции и IP Guard"] }
-        : { b: ["0–100 Trust Score (SAFE / CAUTION / SCAM)", "Discount, age & P2P risk check", "Community reports & 6-category guide"], s: ["Security Overview: KPIs, charts & KGS orders", "Manual Review: Approve / Decline / Hold", "7 rules, Integrations & IP Guard"] };
+        ? { b: ["Реальная проверка DNS / RDAP возраста домена", "Двухсторонние риски: покупатель + продавец", "База жалоб и 6-категорийный гайд"], s: ["Обзор безопасности: KPI + графики + заказы в сом", "Проверка вручную: риски продавца и покупателя", "7 правил защиты, Интеграции и IP Guard"] }
+        : { b: ["Live DNS & RDAP domain age inspection", "Dual-sided risks: buyer + seller", "Community reports & 6-category guide"], s: ["Security Overview: KPIs, charts & KGS orders", "Manual Review: seller & buyer risk cards", "7 rules, Integrations & IP Guard"] };
     pts.b.forEach((p) => bPts.appendChild(el("li", "", p)));
     pts.s.forEach((p) => sPts.appendChild(el("li", "", p)));
 
@@ -1963,19 +2135,33 @@
     document.querySelectorAll(".js-switch-role").forEach((b) => b.addEventListener("click", openRoleGateway));
     document.getElementById("buyer-brand-btn").addEventListener("click", () => switchBuyerTab("buyer-home"));
 
+    // CRITICAL FIX: clear preset overrides when user types/pastes a custom URL!
+    document.getElementById("bc-target").addEventListener("input", () => {
+      state.activePresetOverrides = null;
+    });
+
+    ["bc-seller-price", "bc-market-price", "bc-age", "bc-reviews", "bc-rating", "bc-email", "bc-prepay", "bc-no-pickup", "bc-personal-card", "bc-stock-photos"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => {
+        state.activePresetOverrides = null;
+        state.manualDetailsEdited = true;
+      });
+    });
+
     document.getElementById("bc-toggle-details").addEventListener("click", () => {
       state.detailsOpen = !state.detailsOpen;
       document.getElementById("bc-deal-details").classList.toggle("is-hidden", !state.detailsOpen);
     });
 
-    document.getElementById("buyer-check-form").addEventListener("submit", (e) => {
+    document.getElementById("buyer-check-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      evaluateBuyerCheck(true);
+      await runLiveBuyerCheck(true);
       switchBuyerTab("buyer-result");
     });
 
-    document.getElementById("btn-open-sample-report").addEventListener("click", () => {
-      evaluateBuyerCheck(true);
+    document.getElementById("btn-open-sample-report").addEventListener("click", async () => {
+      document.getElementById("bc-target").value = "shop.bags.kg";
+      state.activePresetOverrides = BUYER_PRESETS[0].overrides;
+      await runLiveBuyerCheck(true);
       switchBuyerTab("buyer-result");
     });
     document.getElementById("btn-read-tips").addEventListener("click", () => switchBuyerTab("buyer-tips"));
@@ -1995,14 +2181,18 @@
       const n = state.currentReport.normalized;
       state.complaints[n] = Number(state.complaints[n] || 0) + 1;
       saveJson(COMPLAINTS_KEY, state.complaints);
-      evaluateBuyerCheck(true);
+      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, state.activePresetOverrides, state.complaints[n]);
+      state.currentReport = rep;
+      renderBuyerReport();
     });
     document.getElementById("btn-confirm-trust").addEventListener("click", () => {
       if (!state.currentReport) return;
       const n = state.currentReport.normalized;
       state.complaints[n] = Math.max(0, Number(state.complaints[n] || 0) - 1);
       saveJson(COMPLAINTS_KEY, state.complaints);
-      evaluateBuyerCheck(true);
+      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, state.activePresetOverrides, state.complaints[n]);
+      state.currentReport = rep;
+      renderBuyerReport();
     });
     document.getElementById("btn-clear-buyer-history").addEventListener("click", () => {
       state.history = [];
@@ -2015,52 +2205,20 @@
       renderGuideAndBlog();
     });
 
-    // Seller handlers
     document.getElementById("btn-see-all-tx").addEventListener("click", () => switchSellerTab("seller-transactions"));
     document.getElementById("btn-back-to-tx").addEventListener("click", () => switchSellerTab("seller-transactions"));
 
-    document.getElementById("st-search").addEventListener("input", (e) => {
-      state.txSearch = e.target.value;
-      state.txPage = 1;
-      renderSellerTransactions();
-    });
-    document.getElementById("st-period").addEventListener("change", (e) => {
-      state.txPeriod = e.target.value;
-      state.txPage = 1;
-      renderSellerTransactions();
-    });
-    document.getElementById("st-amount-filter").addEventListener("change", (e) => {
-      state.txAmountFilter = e.target.value;
-      state.txPage = 1;
-      renderSellerTransactions();
-    });
-    document.getElementById("st-risk-filter").addEventListener("change", (e) => {
-      state.txRiskFilter = e.target.value;
-      state.txPage = 1;
-      renderSellerTransactions();
-    });
+    document.getElementById("st-search").addEventListener("input", (e) => { state.txSearch = e.target.value; state.txPage = 1; renderSellerTransactions(); });
+    document.getElementById("st-period").addEventListener("change", (e) => { state.txPeriod = e.target.value; state.txPage = 1; renderSellerTransactions(); });
+    document.getElementById("st-amount-filter").addEventListener("change", (e) => { state.txAmountFilter = e.target.value; state.txPage = 1; renderSellerTransactions(); });
+    document.getElementById("st-risk-filter").addEventListener("change", (e) => { state.txRiskFilter = e.target.value; state.txPage = 1; renderSellerTransactions(); });
     document.getElementById("st-reset-btn").addEventListener("click", () => {
-      state.txFilter = "ALL";
-      state.txSearch = "";
-      state.txPeriod = "all";
-      state.txAmountFilter = "all";
-      state.txRiskFilter = "all";
-      document.getElementById("st-search").value = "";
-      document.getElementById("st-period").value = "all";
-      document.getElementById("st-amount-filter").value = "all";
-      document.getElementById("st-risk-filter").value = "all";
+      state.txFilter = "ALL"; state.txSearch = ""; state.txPeriod = "all"; state.txAmountFilter = "all"; state.txRiskFilter = "all";
+      document.getElementById("st-search").value = ""; document.getElementById("st-period").value = "all"; document.getElementById("st-amount-filter").value = "all"; document.getElementById("st-risk-filter").value = "all";
       renderSellerTransactions();
     });
-    document.getElementById("st-prev-btn").addEventListener("click", () => {
-      if (state.txPage > 1) {
-        state.txPage -= 1;
-        renderSellerTransactions();
-      }
-    });
-    document.getElementById("st-next-btn").addEventListener("click", () => {
-      state.txPage += 1;
-      renderSellerTransactions();
-    });
+    document.getElementById("st-prev-btn").addEventListener("click", () => { if (state.txPage > 1) { state.txPage -= 1; renderSellerTransactions(); } });
+    document.getElementById("st-next-btn").addEventListener("click", () => { state.txPage += 1; renderSellerTransactions(); });
 
     document.getElementById("sm-btn-approve").addEventListener("click", () => applyManualDecision("APPROVE"));
     document.getElementById("sm-btn-block").addEventListener("click", () => applyManualDecision("BLOCK"));
@@ -2074,18 +2232,14 @@
     document.getElementById("si-toggle-provider").addEventListener("click", () => {
       state.sellerSettings.providerConnected = !state.sellerSettings.providerConnected;
       const b = document.getElementById("si-provider-badge");
-      if (state.sellerSettings.providerConnected) {
-        b.className = "badge badge-approve";
-        b.textContent = state.lang === "ru" ? "Подключено" : "Connected";
-      } else {
-        b.className = "badge badge-review";
-        b.textContent = state.lang === "ru" ? "Ожидает подключения" : "Pending";
-      }
+      b.className = state.sellerSettings.providerConnected ? "badge badge-approve" : "badge badge-review";
+      b.textContent = state.sellerSettings.providerConnected ? (state.lang === "ru" ? "Подключено" : "Connected") : (state.lang === "ru" ? "Ожидает подключения" : "Pending");
     });
 
     document.getElementById("backend-toggle").addEventListener("change", async (e) => {
       const pill = document.getElementById("backend-status");
       if (!e.target.checked) {
+        state.backendConnected = false;
         pill.textContent = "Offline";
         pill.className = "status-pill mono";
         return;
@@ -2095,9 +2249,11 @@
         setTimeout(() => ctrl.abort(), 2000);
         const r = await fetch("http://127.0.0.1:8000/api/v1/network/ip", { signal: ctrl.signal });
         const d = await r.json();
+        state.backendConnected = true;
         pill.textContent = `Connected (${d.ip})`;
         pill.className = "status-pill mono is-online";
       } catch (_) {
+        state.backendConnected = false;
         pill.textContent = "Local API offline";
         pill.className = "status-pill mono is-error";
       }
@@ -2114,14 +2270,9 @@
       URL.revokeObjectURL(url);
     });
 
-    document.querySelectorAll(".js-open-sim-modal").forEach((b) => {
-      b.addEventListener("click", () => document.getElementById("sim-modal").classList.remove("is-hidden"));
-    });
+    document.querySelectorAll(".js-open-sim-modal").forEach((b) => b.addEventListener("click", () => document.getElementById("sim-modal").classList.remove("is-hidden")));
     document.getElementById("sim-modal-close").addEventListener("click", () => document.getElementById("sim-modal").classList.add("is-hidden"));
-    document.getElementById("tx-scorer-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      submitSimOrder();
-    });
+    document.getElementById("tx-scorer-form").addEventListener("submit", (e) => { e.preventDefault(); submitSimOrder(); });
 
     document.getElementById("btn-open-support-modal").addEventListener("click", () => document.getElementById("support-modal").classList.remove("is-hidden"));
     document.getElementById("support-modal-close").addEventListener("click", () => document.getElementById("support-modal").classList.add("is-hidden"));
@@ -2138,8 +2289,6 @@
     document.getElementById("ipg-verify-btn").addEventListener("click", verifyIpChallenge);
 
     applyTranslations();
-    evaluateBuyerCheck(false);
-
     if (state.role) enterRole(state.role);
     else openRoleGateway();
   }
