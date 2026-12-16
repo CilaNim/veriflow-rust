@@ -9,19 +9,19 @@ use crate::types::AnalyzeBuyerCheckRequest;
 pub fn BuyerHomeView() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
-    let target_input = create_rw_signal("shop.bags.kg".to_string());
+    let target_input = create_rw_signal(String::new());
     let platform = create_rw_signal("instagram".to_string());
     let platform_explicit = create_rw_signal(false);
     let show_details = create_rw_signal(false);
     let use_deal_overrides = create_rw_signal(false);
 
-    let seller_price = create_rw_signal("4500".to_string());
-    let market_price = create_rw_signal("4800".to_string());
+    let seller_price = create_rw_signal(String::new());
+    let market_price = create_rw_signal(String::new());
     let currency = create_rw_signal("KGS".to_string());
-    let account_age_days = create_rw_signal("410".to_string());
-    let review_count = create_rw_signal("148".to_string());
-    let rating = create_rw_signal("4.9".to_string());
-    let contact_email = create_rw_signal("hello@bags.kg".to_string());
+    let account_age_days = create_rw_signal(String::new());
+    let review_count = create_rw_signal(String::new());
+    let rating = create_rw_signal(String::new());
+    let contact_email = create_rw_signal(String::new());
     let requires_full_prepayment = create_rw_signal(false);
     let refuses_pickup = create_rw_signal(false);
     let uses_personal_card_transfer = create_rw_signal(false);
@@ -29,76 +29,6 @@ pub fn BuyerHomeView() -> impl IntoView {
 
     let submitting = create_rw_signal(false);
     let error_msg = create_rw_signal(Option::<String>::None);
-
-    let apply_preset = move |preset: &str| {
-        error_msg.set(None);
-        show_details.set(true);
-        use_deal_overrides.set(true);
-        platform_explicit.set(true);
-        match preset {
-            "safe" => {
-                target_input.set("shop.bags.kg".to_string());
-                platform.set("instagram".to_string());
-                seller_price.set("4500".to_string());
-                market_price.set("4800".to_string());
-                currency.set("KGS".to_string());
-                account_age_days.set("410".to_string());
-                review_count.set("148".to_string());
-                rating.set("4.9".to_string());
-                contact_email.set("hello@bags.kg".to_string());
-                requires_full_prepayment.set(false);
-                refuses_pickup.set(false);
-                uses_personal_card_transfer.set(false);
-                stock_photos_suspected.set(false);
-            }
-            "iphone" => {
-                target_input.set("http://apple-iphone-sale.xyz".to_string());
-                platform.set("website".to_string());
-                seller_price.set("340".to_string());
-                market_price.set("1150".to_string());
-                currency.set("USD".to_string());
-                account_age_days.set("6".to_string());
-                review_count.set("1".to_string());
-                rating.set("2.8".to_string());
-                contact_email.set("promo@tempmail.com".to_string());
-                requires_full_prepayment.set(true);
-                refuses_pickup.set(true);
-                uses_personal_card_transfer.set(true);
-                stock_photos_suspected.set(true);
-            }
-            "insta" => {
-                target_input.set("@trend_drop_bishkek".to_string());
-                platform.set("instagram".to_string());
-                seller_price.set("95".to_string());
-                market_price.set("185".to_string());
-                currency.set("USD".to_string());
-                account_age_days.set("19".to_string());
-                review_count.set("3".to_string());
-                rating.set("3.5".to_string());
-                contact_email.set("drop.shop@gmail.com".to_string());
-                requires_full_prepayment.set(true);
-                refuses_pickup.set(true);
-                uses_personal_card_transfer.set(true);
-                stock_photos_suspected.set(true);
-            }
-            "crypto" => {
-                target_input.set("https://xn--bit-exch-91a.top".to_string());
-                platform.set("telegram".to_string());
-                seller_price.set("2100".to_string());
-                market_price.set("2500".to_string());
-                currency.set("USD".to_string());
-                account_age_days.set("4".to_string());
-                review_count.set("0".to_string());
-                rating.set("0.0".to_string());
-                contact_email.set("desk@guerrillamail.com".to_string());
-                requires_full_prepayment.set(true);
-                refuses_pickup.set(true);
-                uses_personal_card_transfer.set(true);
-                stock_photos_suspected.set(false);
-            }
-            _ => {}
-        }
-    };
 
     let run_check = move || {
         if submitting.get_untracked() {
@@ -267,38 +197,7 @@ pub fn BuyerHomeView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <div class="flex flex-wrap gap-1.5">
-                                <button
-                                    type="button"
-                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
-                                    on:click=move |_| apply_preset("safe")
-                                >
-                                    {move || texts(ctx.lang.get()).bh_preset_safe}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
-                                    on:click=move |_| apply_preset("iphone")
-                                >
-                                    {move || texts(ctx.lang.get()).bh_preset_iphone}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
-                                    on:click=move |_| apply_preset("insta")
-                                >
-                                    {move || texts(ctx.lang.get()).bh_preset_insta}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
-                                    on:click=move |_| apply_preset("crypto")
-                                >
-                                    {move || texts(ctx.lang.get()).bh_preset_crypto}
-                                </button>
-                            </div>
-
+                        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
                             <button
                                 type="button"
                                 class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white text-[11px] font-medium text-[#6E6567] touch-manipulation"
@@ -566,42 +465,7 @@ pub fn BuyerHomeView() -> impl IntoView {
             </section>
 
             <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div class="lg:col-span-8 bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <div class="text-xs font-semibold uppercase tracking-wider text-[#6E6567]">
-                                {move || texts(ctx.lang.get()).bh_example_title}
-                            </div>
-                            <div class="mt-1 font-mono text-base font-bold text-[#1D191A]">"shop.bags.kg"</div>
-                        </div>
-                        <span class="px-3 py-1 rounded-full bg-[#EDF7F0] border border-[#C6E6CF] text-xs font-semibold text-[#216E39]">
-                            {move || texts(ctx.lang.get()).bh_example_risk_low}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center gap-4">
-                        <div class="font-mono tabular-nums">
-                            <span class="text-3xl font-bold text-[#1D191A]">"82"</span>
-                            <span class="text-sm text-[#6E6567]">"/100"</span>
-                        </div>
-                        <div class="flex-1 h-2 bg-[#EAE3E1] rounded-full overflow-hidden">
-                            <div class="h-full bg-[#216E39] rounded-full" style="width: 82%;"></div>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
-                        on:click=move |_| {
-                            apply_preset("safe");
-                            run_check();
-                        }
-                    >
-                        {move || texts(ctx.lang.get()).bh_check_btn}
-                    </button>
-                </div>
-
-                <div class="lg:col-span-4 bg-[#FBF4F3] border border-[#EAE3E1] rounded-2xl p-6 flex flex-col justify-between gap-4">
+                <div class="lg:col-span-12 bg-[#FBF4F3] border border-[#EAE3E1] rounded-2xl p-6 flex flex-col justify-between gap-4">
                     <div class="space-y-2">
                         <h3 class="text-base font-bold text-[#1D191A]">
                             {move || texts(ctx.lang.get()).bh_tips_card_title}

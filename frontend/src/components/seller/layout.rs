@@ -135,9 +135,6 @@ pub fn SellerLayout(children: Children) -> impl IntoView {
                             <span class="px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] truncate">
                                 {move || format!("{} ⌄", texts(ctx.lang.get()).seller_store_label)}
                             </span>
-                            <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-[#F7EFF0] border border-[#E5CFD1] font-mono text-[10px] font-bold text-[#6B242B] shrink-0">
-                                {move || texts(ctx.lang.get()).seller_demo_badge}
-                            </span>
                         </div>
 
                         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">

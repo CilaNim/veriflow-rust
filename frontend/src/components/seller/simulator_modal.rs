@@ -9,97 +9,26 @@ use crate::types::AnalyzeTransactionRequest;
 pub fn SellerSimulatorModal() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
-    let order_number = create_rw_signal("#10490".to_string());
-    let amount = create_rw_signal("12900".to_string());
+    let order_number = create_rw_signal(String::new());
+    let amount = create_rw_signal(String::new());
     let currency = create_rw_signal("KGS".to_string());
     let category = create_rw_signal("electronics".to_string());
-    let email = create_rw_signal("akyl@mail.com".to_string());
-    let delivery_city = create_rw_signal("г. Бишкек".to_string());
-    let items_count = create_rw_signal("3".to_string());
-    let card_bin = create_rw_signal("424242".to_string());
-    let card_last4 = create_rw_signal("4242".to_string());
-    let card_country = create_rw_signal("KG".to_string());
-    let ip_address = create_rw_signal("185.220.101.14".to_string());
-    let ip_country = create_rw_signal("KZ".to_string());
-    let device_id = create_rw_signal("dev_mob_882".to_string());
-    let account_age_days = create_rw_signal("5".to_string());
-    let transaction_hour = create_rw_signal("3".to_string());
-    let simulated_velocity = create_rw_signal("3".to_string());
-    let is_new_device = create_rw_signal(true);
+    let email = create_rw_signal(String::new());
+    let delivery_city = create_rw_signal(String::new());
+    let items_count = create_rw_signal("1".to_string());
+    let card_bin = create_rw_signal(String::new());
+    let card_last4 = create_rw_signal(String::new());
+    let card_country = create_rw_signal(String::new());
+    let ip_address = create_rw_signal(String::new());
+    let ip_country = create_rw_signal(String::new());
+    let device_id = create_rw_signal(String::new());
+    let account_age_days = create_rw_signal(String::new());
+    let transaction_hour = create_rw_signal(String::new());
+    let simulated_velocity = create_rw_signal("0".to_string());
+    let is_new_device = create_rw_signal(false);
 
     let submitting = create_rw_signal(false);
     let error_msg = create_rw_signal(Option::<String>::None);
-
-    let apply_preset = move |preset: &str| {
-        error_msg.set(None);
-        match preset {
-            "legit" => {
-                order_number.set("#10491".to_string());
-                amount.set("3200".to_string());
-                currency.set("KGS".to_string());
-                category.set("retail".to_string());
-                email.set("meerim.s@gmail.com".to_string());
-                delivery_city.set("г. Бишкек".to_string());
-                items_count.set("1".to_string());
-                card_country.set("KG".to_string());
-                ip_address.set("194.152.38.14".to_string());
-                ip_country.set("KG".to_string());
-                account_age_days.set("320".to_string());
-                transaction_hour.set("14".to_string());
-                simulated_velocity.set("0".to_string());
-                is_new_device.set(false);
-            }
-            "geo" => {
-                order_number.set("#10492".to_string());
-                amount.set("12900".to_string());
-                currency.set("KGS".to_string());
-                category.set("electronics".to_string());
-                email.set("akyl@mail.com".to_string());
-                delivery_city.set("г. Бишкек".to_string());
-                items_count.set("3".to_string());
-                card_country.set("KG".to_string());
-                ip_address.set("185.220.101.14".to_string());
-                ip_country.set("KZ".to_string());
-                account_age_days.set("5".to_string());
-                transaction_hour.set("3".to_string());
-                simulated_velocity.set("3".to_string());
-                is_new_device.set(true);
-            }
-            "velocity" => {
-                order_number.set("#10493".to_string());
-                amount.set("240.00".to_string());
-                currency.set("USD".to_string());
-                category.set("digital_goods".to_string());
-                email.set("cardtest88@mailinator.com".to_string());
-                delivery_city.set("г. Ош".to_string());
-                items_count.set("2".to_string());
-                card_country.set("GB".to_string());
-                ip_address.set("91.198.174.192".to_string());
-                ip_country.set("NL".to_string());
-                account_age_days.set("2".to_string());
-                transaction_hour.set("11".to_string());
-                simulated_velocity.set("5".to_string());
-                is_new_device.set(true);
-            }
-            "crypto" => {
-                order_number.set("#10494".to_string());
-                amount.set("2450.00".to_string());
-                currency.set("USD".to_string());
-                category.set("crypto_exchange".to_string());
-                email.set("fastdrop@tempmail.com".to_string());
-                delivery_city.set("г. Бишкек".to_string());
-                items_count.set("1".to_string());
-                card_country.set("US".to_string());
-                ip_address.set("45.134.26.78".to_string());
-                ip_country.set("RU".to_string());
-                account_age_days.set("1".to_string());
-                transaction_hour.set("3".to_string());
-                simulated_velocity.set("2".to_string());
-                is_new_device.set(true);
-            }
-            _ => {}
-        }
-    };
 
     let on_submit = move |ev: ev::SubmitEvent| {
         ev.prevent_default();
@@ -116,6 +45,15 @@ pub fn SellerSimulatorModal() -> impl IntoView {
             error_msg.set(Some(match lang {
                 Lang::Ru => "Сумма заказа должна быть больше 0.".to_string(),
                 Lang::En => "Order amount must be greater than 0.".to_string(),
+            }));
+            return;
+        }
+        let email_val = email.get_untracked().trim().to_string();
+        if email_val.is_empty() {
+            let lang = ctx.lang.get_untracked();
+            error_msg.set(Some(match lang {
+                Lang::Ru => "Укажите email покупателя.".to_string(),
+                Lang::En => "Customer email is required.".to_string(),
             }));
             return;
         }
@@ -199,37 +137,6 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                         on:click=move |_| ctx.show_seller_sim.set(false)
                     >
                         {move || texts(ctx.lang.get()).close}
-                    </button>
-                </div>
-
-                <div class="flex flex-wrap gap-1.5">
-                    <button
-                        type="button"
-                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
-                        on:click=move |_| apply_preset("legit")
-                    >
-                        {move || texts(ctx.lang.get()).sim_preset_legit}
-                    </button>
-                    <button
-                        type="button"
-                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
-                        on:click=move |_| apply_preset("geo")
-                    >
-                        {move || texts(ctx.lang.get()).sim_preset_geo}
-                    </button>
-                    <button
-                        type="button"
-                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
-                        on:click=move |_| apply_preset("velocity")
-                    >
-                        {move || texts(ctx.lang.get()).sim_preset_velocity}
-                    </button>
-                    <button
-                        type="button"
-                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
-                        on:click=move |_| apply_preset("crypto")
-                    >
-                        {move || texts(ctx.lang.get()).sim_preset_crypto}
                     </button>
                 </div>
 
