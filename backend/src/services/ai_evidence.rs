@@ -76,7 +76,7 @@ pub async fn analyze_evidence(
     }
 
     if let Some(ref api_key) = config.gemini_api_key {
-        if let Some(llm_res) = call_gemini_vision(
+        match call_gemini_vision(
             http,
             api_key,
             &config.gemini_model,
@@ -88,7 +88,18 @@ pub async fn analyze_evidence(
         )
         .await
         {
-            return Some(llm_res);
+            Ok(llm_res) => return Some(llm_res),
+            Err(err_msg) => {
+                tracing::warn!(error = %err_msg, "Gemini Vision call failed, falling back to heuristics");
+                let mut res = analyze_evidence_heuristics(text_clean, has_screenshot);
+                res.summary_ru = format!(
+                    "Vision API не ответил ({err_msg}); выполнен локальный разбор текста."
+                );
+                res.summary_en = format!(
+                    "Vision API unavailable ({err_msg}); local text heuristics completed."
+                );
+                return Some(res);
+            }
         }
     }
 
@@ -125,10 +136,8 @@ async fn call_gemini_vision(
     evidence_text: &str,
     screenshot_b64: &str,
     screenshot_mime: &str,
-) -> Option<AiEvidenceResult> {
-    let endpoint = gemini_endpoint_for_key(api_key, model);
+) -> Result<AiEvidenceResult, String> {
     let compact_text: String = evidence_text.chars().take(1500).collect();
-
     let prompt = format!(
         "VeriFlow Anti-Fraud check. Target: {target_url} ({platform}). Text:\n{compact_text}\n\n\
 Return strict JSON: {{\"risk_score\":0-100,\"summary_ru\":\"short RU\",\"summary_en\":\"short EN\",\"red_flags\":[\"RU flags\"],\"detected_prepayment\":bool,\"detected_personal_card\":bool,\"detected_refuses_pickup\":bool,\"detected_fake_engagement\":bool,\"detected_price_dump\":bool}}"
@@ -142,8 +151,8 @@ Return strict JSON: {{\"risk_score\":0-100,\"summary_ru\":\"short RU\",\"summary
             "image/jpeg"
         };
         parts.push(json!({
-            "inline_data": {
-                "mime_type": mime,
+            "inlineData": {
+                "mimeType": mime,
                 "data": screenshot_b64
             }
         }));
@@ -158,79 +167,117 @@ Return strict JSON: {{\"risk_score\":0-100,\"summary_ru\":\"short RU\",\"summary
         }
     });
 
-    let resp = http
-        .post(&endpoint)
-        .header("x-goog-api-key", api_key.trim())
-        .timeout(GEMINI_TIMEOUT)
-        .json(&body)
-        .send()
-        .await
-        .ok()?;
-
-    if !resp.status().is_success() {
-        return None;
+    let mut candidates = vec![model.to_string()];
+    for fallback in ["gemini-2.0-flash-lite", "gemini-2.5-flash"] {
+        if !candidates.iter().any(|m| m == fallback) {
+            candidates.push(fallback.to_string());
+        }
     }
 
-    let root: Value = resp.json().await.ok()?;
-    let raw_text = root
-        .get("candidates")?
-        .as_array()?
-        .first()?
-        .get("content")?
-        .get("parts")?
-        .as_array()?
-        .first()?
-        .get("text")?
-        .as_str()?;
+    let clean_key = api_key.trim();
+    let mut last_err = String::from("unknown error");
 
-    let cleaned = raw_text
-        .trim()
-        .trim_start_matches("```json")
-        .trim_start_matches("```")
-        .trim_end_matches("```")
-        .trim();
+    for cand_model in candidates {
+        let base_ep = gemini_endpoint_for_key(clean_key, &cand_model);
+        let url_with_key = format!("{base_ep}?key={clean_key}");
 
-    let parsed: GeminiResponsePayload = serde_json::from_str(cleaned).ok()?;
-    let risk_score = parsed.risk_score.clamp(0.0, 100.0);
+        let resp = match http
+            .post(&url_with_key)
+            .header("x-goog-api-key", clean_key)
+            .timeout(GEMINI_TIMEOUT)
+            .json(&body)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_err = format!("network: {e}");
+                continue;
+            }
+        };
 
-    let mut reasons = Vec::new();
-    for (idx, flag) in parsed.red_flags.iter().take(5).enumerate() {
-        let clean_flag = flag.trim();
-        if clean_flag.is_empty() {
+        let status = resp.status();
+        if status.as_u16() == 404 {
+            last_err = format!("HTTP 404 for {cand_model}");
             continue;
         }
-        reasons.push(ReasonItem {
-            code: format!("AI_VISION_FLAG_{}", idx + 1),
-            source: "AI".to_string(),
-            impact: (risk_score / (parsed.red_flags.len().max(1) as f64)).clamp(8.0, 35.0),
-            title_ru: clean_flag.to_string(),
-            title_en: clean_flag.to_string(),
-            description_ru: "Выявлено AI-анализом скриншота и переписки продавца.".to_string(),
-            description_en: "Detected by AI Vision analysis of seller screenshot/chat.".to_string(),
+        if !status.is_success() {
+            let err_body = resp.text().await.unwrap_or_default();
+            let short_err: String = err_body.chars().take(120).collect();
+            return Err(format!("HTTP {}: {short_err}", status.as_u16()));
+        }
+
+        let root: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("invalid JSON: {e}"))?;
+        let raw_text = root
+            .get("candidates")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|c| c.get("content"))
+            .and_then(|c| c.get("parts"))
+            .and_then(|p| p.as_array())
+            .and_then(|parts| {
+                parts
+                    .iter()
+                    .find_map(|p| p.get("text").and_then(|t| t.as_str()))
+            })
+            .ok_or_else(|| "empty candidates in response".to_string())?;
+
+        let cleaned = raw_text
+            .trim()
+            .trim_start_matches("```json")
+            .trim_start_matches("```")
+            .trim_end_matches("```")
+            .trim();
+
+        let parsed: GeminiResponsePayload = serde_json::from_str(cleaned)
+            .map_err(|e| format!("JSON schema parse error: {e}"))?;
+        let risk_score = parsed.risk_score.clamp(0.0, 100.0);
+
+        let mut reasons = Vec::new();
+        for (idx, flag) in parsed.red_flags.iter().take(5).enumerate() {
+            let clean_flag = flag.trim();
+            if clean_flag.is_empty() {
+                continue;
+            }
+            reasons.push(ReasonItem {
+                code: format!("AI_VISION_FLAG_{}", idx + 1),
+                source: "AI".to_string(),
+                impact: (risk_score / (parsed.red_flags.len().max(1) as f64)).clamp(8.0, 35.0),
+                title_ru: clean_flag.to_string(),
+                title_en: clean_flag.to_string(),
+                description_ru: "Выявлено AI-анализом скриншота и переписки продавца.".to_string(),
+                description_en: "Detected by AI Vision analysis of seller screenshot/chat."
+                    .to_string(),
+            });
+        }
+
+        return Ok(AiEvidenceResult {
+            used_llm: true,
+            risk_score,
+            summary_ru: if parsed.summary_ru.trim().is_empty() {
+                "AI-разбор скриншота/переписки завершён.".to_string()
+            } else {
+                parsed.summary_ru
+            },
+            summary_en: if parsed.summary_en.trim().is_empty() {
+                "AI screenshot/chat inspection completed.".to_string()
+            } else {
+                parsed.summary_en
+            },
+            red_flags: parsed.red_flags,
+            reasons,
+            detected_prepayment: parsed.detected_prepayment,
+            detected_personal_card: parsed.detected_personal_card,
+            detected_refuses_pickup: parsed.detected_refuses_pickup,
+            detected_fake_engagement: parsed.detected_fake_engagement,
+            detected_price_dump: parsed.detected_price_dump,
         });
     }
 
-    Some(AiEvidenceResult {
-        used_llm: true,
-        risk_score,
-        summary_ru: if parsed.summary_ru.trim().is_empty() {
-            "AI-разбор скриншота/переписки завершён.".to_string()
-        } else {
-            parsed.summary_ru
-        },
-        summary_en: if parsed.summary_en.trim().is_empty() {
-            "AI screenshot/chat inspection completed.".to_string()
-        } else {
-            parsed.summary_en
-        },
-        red_flags: parsed.red_flags,
-        reasons,
-        detected_prepayment: parsed.detected_prepayment,
-        detected_personal_card: parsed.detected_personal_card,
-        detected_refuses_pickup: parsed.detected_refuses_pickup,
-        detected_fake_engagement: parsed.detected_fake_engagement,
-        detected_price_dump: parsed.detected_price_dump,
-    })
+    Err(last_err)
 }
 
 pub fn analyze_evidence_heuristics(evidence_text: &str, has_screenshot: bool) -> AiEvidenceResult {
