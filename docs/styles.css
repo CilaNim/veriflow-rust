@@ -28,12 +28,28 @@ html,
 body {
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+.break-all {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.show-mobile-only {
+  display: none;
+}
+
+.app-shell {
+  min-height: 100dvh;
 }
 
 .mono {
@@ -61,11 +77,13 @@ body {
 
 /* Role Gateway */
 .gateway-screen {
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg-canvas);
   background-image: radial-gradient(circle at 72% 28%, rgba(107, 36, 43, 0.07), transparent 55%);
   display: flex;
   flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .gateway-topbar {
@@ -650,7 +668,7 @@ body {
 
 /* VeriFlow Seller Shell (5260510149720352870.jpg) */
 .seller-layout {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background-color: var(--bg-canvas);
 }
@@ -1958,8 +1976,59 @@ body {
   gap: 12px;
 }
 
-.mobile-bottom-nav {
+.mobile-bottom-nav,
+.mobile-orders-list {
   display: none;
+}
+
+.mobile-order-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background-color: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.mobile-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-order-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(29, 25, 26, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mobile-sheet-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+  padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 @media (max-width: 1024px) {
@@ -1969,40 +2038,18 @@ body {
   .guide-layout,
   .gateway-grid,
   .trust-hero-card,
-  .facts-grid,
   .grid-2,
   .grid-3,
   .grid-4,
-  .checkbox-grid,
+  .checkbox-grid {
+    grid-template-columns: 1fr;
+  }
+
   .facts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.fact-cell {
-  border: 1px solid var(--border);
-  background-color: var(--bg-canvas);
-  border-radius: 10px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.fact-label {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.fact-val {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  word-break: break-word;
-}
-
-.kpi-grid-3 {
+  .kpi-grid-3 {
     grid-template-columns: 1fr;
   }
 
@@ -2012,15 +2059,135 @@ body {
 }
 
 @media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  button,
+  .btn-primary,
+  .btn-outline,
+  .btn-ghost,
+  .cat-pill,
+  .preset-btn,
+  .platform-pill,
+  .subtab-btn,
+  .mobile-nav-btn,
+  .check-row,
+  .icon-btn {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .icon-btn {
+    min-width: 44px;
+  }
+
   .buyer-nav,
   .seller-sidebar,
-  .hide-mobile {
+  .hide-mobile,
+  .desktop-only-table {
     display: none;
+  }
+
+  .show-mobile-only {
+    display: inline-flex;
+  }
+
+  .mobile-orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .buyer-header,
+  .seller-topbar {
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .buyer-header-inner {
+    min-height: 56px;
+    padding: 0;
+  }
+
+  .container {
+    padding: 0 14px;
   }
 
   .buyer-main,
   .seller-main {
-    padding-bottom: 84px;
+    padding: 16px 14px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .gateway-title {
+    font-size: 24px;
+  }
+
+  .buyer-h1 {
+    font-size: 28px;
+  }
+
+  .hero-orb {
+    width: 220px;
+    height: 220px;
+  }
+
+  .tilted-browser {
+    width: 185px;
+  }
+
+  #so-kpi-grid.grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .facts-grid,
+  .detail-dl {
+    grid-template-columns: 1fr;
+  }
+
+  .svg-chart-wrap svg,
+  .donut-wrap svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .manual-actions-card {
+    position: sticky;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 25;
+    background-color: rgba(255, 255, 255, 0.96);
+    padding: 12px;
+  }
+
+  .manual-actions-card button {
+    flex: 1 1 100%;
+  }
+
+  #br-target-sub,
+  .fact-val,
+  .ip-chip,
+  .trusted-ip-row .mono,
+  .history-row .card-title,
+  .demo-hint-box {
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+
+  .challenge-input-row,
+  .filters-row {
+    flex-direction: column;
+  }
+
+  .search-flex,
+  .filter-select {
+    width: 100%;
+    min-width: 0;
   }
 
   .mobile-bottom-nav {
@@ -2028,12 +2195,13 @@ body {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 30;
-    background-color: var(--bg-surface);
+    z-index: 40;
+    background-color: rgba(255, 255, 255, 0.96);
     border-top: 1px solid var(--border);
-    display: flex;
-    justify-content: space-around;
-    padding: 6px 4px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   }
 
   .mobile-nav-btn {
@@ -2044,10 +2212,12 @@ body {
     font-size: 11px;
     font-weight: 600;
     padding: 8px 4px;
-    border-radius: 8px;
+    border-radius: 10px;
     cursor: pointer;
-    flex: 1;
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .mobile-nav-btn.is-active {

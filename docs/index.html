@@ -2,9 +2,15 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#6B242B" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF8F7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="VeriFlow" />
   <title>VeriFlow — Платформа проверки сделок и антифрода</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -85,11 +91,12 @@
         <div class="header-actions">
           <span class="ip-chip mono hide-mobile" id="buyer-ip-badge">194.152.38.14 · KG</span>
           <button type="button" id="buyer-bell-btn" class="icon-btn" aria-label="Notifications"></button>
-          <button type="button" class="btn-ghost js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
+          <button type="button" class="btn-ghost js-switch-role hide-mobile" data-i18n="switchRoleBtn">Сменить роль</button>
           <div class="lang-switch" role="group" aria-label="Language switcher">
             <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
+          <button type="button" id="buyer-mobile-account-btn" class="icon-btn show-mobile-only" aria-label="Account & IP">IP</button>
         </div>
       </div>
     </header>
@@ -108,11 +115,15 @@
               Вставьте любую ссылку, домен или @профиль — выполним живую проверку DNS/RDAP, оценим риски покупателя и продавца за секунду.
             </p>
 
-            <form id="buyer-check-form" class="buyer-search-wrap">
+            <form id="buyer-check-form" class="buyer-search-wrap" novalidate>
               <div class="hero-search-row">
                 <input
                   id="bc-target"
-                  type="text"
+                  type="url"
+                  inputmode="url"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                   class="input hero-input mono"
                   value="shop.bags.kg"
                   placeholder="https://... или @username"
@@ -134,11 +145,11 @@
                 <div class="grid-3">
                   <div class="field-group">
                     <label class="field-label" for="bc-seller-price" data-i18n="bcSellerPrice">Цена продавца</label>
-                    <input id="bc-seller-price" type="number" step="0.01" min="0.01" class="input mono" placeholder="4500" />
+                    <input id="bc-seller-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="4500" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-market-price" data-i18n="bcMarketPrice">Рыночная цена</label>
-                    <input id="bc-market-price" type="number" step="0.01" min="0.01" class="input mono" placeholder="4800" />
+                    <input id="bc-market-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="4800" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-currency" data-i18n="bcCurrency">Валюта</label>
@@ -155,21 +166,21 @@
                 <div class="grid-3">
                   <div class="field-group">
                     <label class="field-label" for="bc-age" data-i18n="bcAge">Возраст (дн.)</label>
-                    <input id="bc-age" type="number" min="0" class="input mono" placeholder="auto (RDAP)" />
+                    <input id="bc-age" type="number" inputmode="decimal" min="0" class="input mono" placeholder="auto (RDAP)" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-reviews" data-i18n="bcReviews">Отзывов</label>
-                    <input id="bc-reviews" type="number" min="0" class="input mono" placeholder="148" />
+                    <input id="bc-reviews" type="number" inputmode="decimal" min="0" class="input mono" placeholder="148" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-rating" data-i18n="bcRating">Рейтинг (0–5)</label>
-                    <input id="bc-rating" type="number" step="0.1" min="0" max="5" class="input mono" placeholder="4.9" />
+                    <input id="bc-rating" type="number" inputmode="decimal" step="0.1" min="0" max="5" class="input mono" placeholder="4.9" />
                   </div>
                 </div>
 
                 <div class="field-group">
                   <label class="field-label" for="bc-email" data-i18n="bcEmail">Email продавца (если есть)</label>
-                  <input id="bc-email" type="text" class="input" placeholder="hello@shop.kg" />
+                  <input id="bc-email" type="email" inputmode="email" autocapitalize="none" class="input" placeholder="hello@shop.kg" />
                 </div>
 
                 <div class="checkbox-grid">
@@ -437,6 +448,21 @@
     </main>
 
     <nav class="mobile-bottom-nav" id="buyer-mobile-nav" aria-label="Buyer mobile navigation"></nav>
+
+    <!-- BUYER MOBILE ACCOUNT SHEET -->
+    <div id="buyer-account-sheet" class="mobile-sheet-backdrop is-hidden">
+      <div class="mobile-sheet-card">
+        <div class="modal-head">
+          <h2 class="card-title" data-i18n="buyerSheetTitle">Профиль и сеть сессии</h2>
+          <button type="button" id="buyer-sheet-close" class="btn-ghost">&times;</button>
+        </div>
+        <div class="fact-cell">
+          <span class="fact-label" data-i18n="buyerSheetIpLabel">Текущий IP</span>
+          <span class="fact-val mono break-all" id="buyer-sheet-ip">194.152.38.14 · KG</span>
+        </div>
+        <button type="button" class="btn-outline full-width js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
+      </div>
+    </div>
   </div>
 
   <!-- SELLER SHELL -->
@@ -514,7 +540,7 @@
               <h2 class="card-title" data-i18n="soRecentTitle">Последние подозрительные заказы</h2>
               <button type="button" id="btn-see-all-tx" class="btn-ghost" data-i18n="soSeeAllBtn">Смотреть все →</button>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll desktop-only-table">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -529,6 +555,7 @@
                 <tbody id="so-suspicious-tbody"></tbody>
               </table>
             </div>
+            <div id="so-suspicious-cards" class="mobile-orders-list"></div>
           </div>
         </section>
 
@@ -570,7 +597,7 @@
               <button type="button" id="st-reset-btn" class="btn-ghost" data-i18n="stResetBtn">Сбросить</button>
             </div>
 
-            <div class="table-scroll">
+            <div class="table-scroll desktop-only-table">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -585,6 +612,7 @@
                 <tbody id="st-tbody"></tbody>
               </table>
             </div>
+            <div id="st-order-cards" class="mobile-orders-list"></div>
 
             <div class="pagination-row">
               <span id="st-page-info" class="card-subtitle mono">1 / 1</span>
@@ -722,7 +750,7 @@
 
           <div class="card stack-md">
             <h2 class="card-title" data-i18n="saLogTitle">Хронология событий</h2>
-            <div class="table-scroll">
+            <div class="table-scroll desktop-only-table">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -735,6 +763,7 @@
                 <tbody id="sa-log-tbody"></tbody>
               </table>
             </div>
+            <div id="sa-log-cards" class="mobile-orders-list"></div>
           </div>
         </section>
 
@@ -838,7 +867,7 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
                 <p class="card-subtitle" id="ipg-challenge-desc"></p>
                 <div class="demo-hint-box mono" id="ipg-demo-code"></div>
                 <div class="challenge-input-row">
-                  <input id="ipg-code-input" type="text" maxlength="6" class="input mono" placeholder="000000" />
+                  <input id="ipg-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" class="input mono" placeholder="000000" />
                   <button type="button" id="ipg-verify-btn" class="btn-primary" data-i18n="ipgVerifyBtn">Подтвердить IP</button>
                 </div>
               </div>
@@ -855,6 +884,19 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
     </div>
 
     <nav class="mobile-bottom-nav" id="seller-mobile-nav" aria-label="Seller mobile navigation"></nav>
+
+    <!-- SELLER MOBILE MENU BOTTOM SHEET -->
+    <div id="seller-menu-sheet" class="mobile-sheet-backdrop is-hidden">
+      <div class="mobile-sheet-card">
+        <div class="modal-head">
+          <h2 class="card-title" data-i18n="sellerSheetTitle">Навигация консоли</h2>
+          <button type="button" id="seller-sheet-close" class="btn-ghost">&times;</button>
+        </div>
+        <div class="stack-sm" id="seller-sheet-links"></div>
+        <button type="button" id="seller-sheet-support" class="btn-outline full-width" data-i18n="sellerHelpBtn">Центр поддержки</button>
+        <button type="button" class="btn-ghost full-width js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: + ТЕСТОВЫЙ ЗАКАЗ (SIMULATOR) -->
@@ -871,7 +913,7 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-amount" data-i18n="txAmount">Сумма (сом)</label>
-            <input id="tx-amount" type="number" step="1" min="1" class="input mono" value="12900" />
+            <input id="tx-amount" type="number" inputmode="decimal" step="1" min="1" class="input mono" value="12900" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-currency" data-i18n="txCurrency">Валюта</label>
@@ -892,7 +934,7 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-email">Email</label>
-            <input id="tx-email" type="email" class="input" value="akyl@mail.com" />
+            <input id="tx-email" type="email" inputmode="email" autocapitalize="none" class="input" value="akyl@mail.com" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-city" data-i18n="txCity">Город доставки</label>
@@ -900,33 +942,33 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-items" data-i18n="txItems">Товаров</label>
-            <input id="tx-items" type="number" min="1" class="input mono" value="3" />
+            <input id="tx-items" type="number" inputmode="decimal" min="1" class="input mono" value="3" />
           </div>
         </div>
 
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-card-country" data-i18n="txCardCountry">Страна карты</label>
-            <input id="tx-card-country" type="text" maxlength="4" class="input mono uppercase" value="KG" />
+            <input id="tx-card-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="KG" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-ip-country" data-i18n="txIpCountry">Страна IP</label>
-            <input id="tx-ip-country" type="text" maxlength="4" class="input mono uppercase" value="KZ" />
+            <input id="tx-ip-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="KZ" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-velocity" data-i18n="txVelocity">Попыток (10 мин)</label>
-            <input id="tx-velocity" type="number" min="0" max="20" class="input mono" value="3" />
+            <input id="tx-velocity" type="number" inputmode="decimal" min="0" max="20" class="input mono" value="3" />
           </div>
         </div>
 
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-age" data-i18n="txAccountAge">Возраст (дн.)</label>
-            <input id="tx-age" type="number" min="0" class="input mono" value="5" />
+            <input id="tx-age" type="number" inputmode="decimal" min="0" class="input mono" value="5" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-hour" data-i18n="txHour">Час (0-23)</label>
-            <input id="tx-hour" type="number" min="0" max="23" class="input mono" value="3" />
+            <input id="tx-hour" type="number" inputmode="decimal" min="0" max="23" class="input mono" value="3" />
           </div>
           <label class="toggle-inline">
             <input type="checkbox" id="tx-new-device" checked />

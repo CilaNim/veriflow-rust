@@ -387,6 +387,14 @@
   const TRUSTED_BRANDS = ["ozon.ru", "wildberries.ru", "wildberries.kz", "kaspi.kz", "amazon.com", "apple.com", "steampowered.com", "aliexpress.com", "github.com", "google.com"];
   const DISPOSABLE_DOMAINS = ["tempmail.com", "10minutemail.com", "guerrillamail.com", "mailinator.com", "yopmail.com", "trashmail.com"];
 
+  function isDisposableEmail(email) {
+    const clean = (email || "").trim().toLowerCase();
+    const at = clean.lastIndexOf("@");
+    if (at < 0) return false;
+    const domain = clean.slice(at + 1);
+    return DISPOSABLE_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
+  }
+
   function normalizeAndClassifyUrl(raw) {
     const trimmed = (raw || "").trim();
     const isExplicitHttp = /^http:\/\//i.test(trimmed);
@@ -1108,6 +1116,9 @@
       txSubmitBtn: "Рассчитать и добавить заказ",
       supportModalTitle: "Центр поддержки — Команда VeriFlow",
       supportModalDesc: "Команда разработки двухконтурной антифрод-платформы на Rust:",
+      buyerSheetTitle: "Профиль и сеть сессии",
+      buyerSheetIpLabel: "Текущий IP",
+      sellerSheetTitle: "Навигация консоли",
     },
     en: {
       pageTitle: "VeriFlow — Deal Verification & Anti-Fraud Platform",
@@ -1284,20 +1295,23 @@
       txSubmitBtn: "Score & Add Order",
       supportModalTitle: "Support Center — VeriFlow Team",
       supportModalDesc: "Engineering team behind the Rust dual-role platform:",
+      buyerSheetTitle: "Session Profile & Network",
+      buyerSheetIpLabel: "Current IP",
+      sellerSheetTitle: "Console Navigation",
     },
   };
 
   const BUYER_NAV_ITEMS = [
-    { id: "buyer-home", ru: "Главная", en: "Home" },
-    { id: "buyer-result", ru: "Проверка", en: "Check" },
-    { id: "buyer-history", ru: "История проверок", en: "History" },
-    { id: "buyer-tips", ru: "Советы", en: "Tips" },
+    { id: "buyer-home", ru: "Главная", en: "Home", mobRu: "Главная", mobEn: "Home" },
+    { id: "buyer-result", ru: "Проверка", en: "Check", mobRu: "Проверка", mobEn: "Check" },
+    { id: "buyer-history", ru: "История проверок", en: "History", mobRu: "История", mobEn: "History" },
+    { id: "buyer-tips", ru: "Советы", en: "Tips", mobRu: "Советы", mobEn: "Tips" },
   ];
 
   const SELLER_NAV_ITEMS = [
-    { id: "seller-overview", ru: "Обзор", en: "Overview" },
-    { id: "seller-transactions", ru: "Транзакции", en: "Transactions" },
-    { id: "seller-manual", ru: "Проверка вручную", en: "Manual Review" },
+    { id: "seller-overview", ru: "Обзор", en: "Overview", mobRu: "Обзор", mobEn: "Overview" },
+    { id: "seller-transactions", ru: "Транзакции", en: "Transactions", mobRu: "Заказы", mobEn: "Orders" },
+    { id: "seller-manual", ru: "Проверка вручную", en: "Manual Review", mobRu: "Проверка", mobEn: "Review" },
     { id: "seller-rules", ru: "Правила защиты", en: "Rules" },
     { id: "seller-analytics", ru: "Аналитика", en: "Analytics" },
     { id: "seller-integrations", ru: "Интеграции", en: "Integrations" },
@@ -1589,6 +1603,36 @@
     return tr;
   }
 
+  function renderOrderCard(order, lang) {
+    const card = el("div", "mobile-order-card");
+    card.addEventListener("click", () => {
+      state.selectedOrderId = order.id;
+      renderSellerManual();
+      switchSellerTab("seller-manual");
+    });
+
+    const top = el("div", "mobile-order-top");
+    top.appendChild(el("span", "mono card-title", order.id));
+    top.appendChild(statusBadgeNode(order.status, lang));
+    card.appendChild(top);
+
+    const mid = el("div", "mobile-order-mid");
+    mid.appendChild(el("span", "break-all", `${order.customer} · ${order.city}`));
+    mid.appendChild(el("span", "mono", `${order.amount.toLocaleString("ru-RU")} ${order.currency}`));
+    card.appendChild(mid);
+
+    const bot = el("div", "mobile-order-mid");
+    const sigs = (lang === "ru" ? order.signalsRu : order.signalsEn).slice(0, 2).join(" · ");
+    bot.appendChild(el("span", "card-subtitle", sigs));
+    const rTag = el("span", "mono", `${order.risk}%`);
+    rTag.style.fontWeight = "700";
+    rTag.style.color = order.risk >= 70 ? "#B92D2D" : order.risk >= 40 ? "#B56A10" : "#216E39";
+    bot.appendChild(rTag);
+    card.appendChild(bot);
+
+    return card;
+  }
+
   function renderSellerOverview() {
     const lang = state.lang;
     const total = state.orders.length;
@@ -1678,7 +1722,13 @@
 
     const tbody = document.getElementById("so-suspicious-tbody");
     clearNode(tbody);
-    state.orders.filter((o) => o.status !== "APPROVE").slice(0, 4).forEach((o) => tbody.appendChild(renderOrderRow(o, lang)));
+    const cardsBox = document.getElementById("so-suspicious-cards");
+    clearNode(cardsBox);
+    const suspicious = state.orders.filter((o) => o.status !== "APPROVE").slice(0, 4);
+    suspicious.forEach((o) => {
+      tbody.appendChild(renderOrderRow(o, lang));
+      cardsBox.appendChild(renderOrderCard(o, lang));
+    });
   }
 
   function renderSellerTransactions() {
@@ -1721,14 +1771,20 @@
 
     const tbody = document.getElementById("st-tbody");
     clearNode(tbody);
+    const cardsBox = document.getElementById("st-order-cards");
+    clearNode(cardsBox);
     if (slice.length === 0) {
       const tr = document.createElement("tr");
       const td = el("td", "card-subtitle", lang === "ru" ? "Заказы по фильтрам не найдены." : "No matching orders.");
       td.colSpan = 6;
       tr.appendChild(td);
       tbody.appendChild(tr);
+      cardsBox.appendChild(el("div", "empty-box", lang === "ru" ? "Заказы по фильтрам не найдены." : "No matching orders."));
     } else {
-      slice.forEach((o) => tbody.appendChild(renderOrderRow(o, lang)));
+      slice.forEach((o) => {
+        tbody.appendChild(renderOrderRow(o, lang));
+        cardsBox.appendChild(renderOrderCard(o, lang));
+      });
     }
     document.getElementById("st-page-info").textContent = `${state.txPage} / ${maxPage}`;
   }
@@ -1831,6 +1887,7 @@
       left.appendChild(el("span", "rule-code", rule.code));
       const inp = document.createElement("input");
       inp.type = "number";
+      inp.inputMode = "decimal";
       inp.min = "0";
       inp.max = "100";
       inp.value = String(rule.weight);
@@ -1849,6 +1906,8 @@
   function renderSellerAnalytics() {
     const tbody = document.getElementById("sa-log-tbody");
     clearNode(tbody);
+    const cardsBox = document.getElementById("sa-log-cards");
+    clearNode(cardsBox);
     for (const row of state.auditLogs) {
       const tr = document.createElement("tr");
       tr.appendChild(el("td", "mono", row.time));
@@ -1856,6 +1915,15 @@
       tr.appendChild(el("td", "mono", row.action));
       tr.appendChild(el("td", "", row.details));
       tbody.appendChild(tr);
+
+      const card = el("div", "mobile-order-card");
+      const top = el("div", "mobile-order-top");
+      top.appendChild(el("span", "mono rule-code", row.module));
+      top.appendChild(el("span", "mono card-subtitle", row.time));
+      card.appendChild(top);
+      card.appendChild(el("div", "mono card-title", row.action));
+      card.appendChild(el("div", "card-subtitle break-all", row.details));
+      cardsBox.appendChild(card);
     }
   }
 
@@ -2061,6 +2129,24 @@
   }
 
   /* ================= NAVIGATION & SHELL SWITCHING ================= */
+  function openSellerMenuSheet() {
+    document.getElementById("seller-menu-sheet").classList.remove("is-hidden");
+  }
+
+  function closeSellerMenuSheet() {
+    document.getElementById("seller-menu-sheet").classList.add("is-hidden");
+  }
+
+  function openBuyerAccountSheet() {
+    const badge = document.getElementById("buyer-ip-badge");
+    document.getElementById("buyer-sheet-ip").textContent = badge ? badge.textContent : "194.152.38.14 · KG";
+    document.getElementById("buyer-account-sheet").classList.remove("is-hidden");
+  }
+
+  function closeBuyerAccountSheet() {
+    document.getElementById("buyer-account-sheet").classList.add("is-hidden");
+  }
+
   function renderNavs() {
     const lang = state.lang;
     const bDesk = document.getElementById("buyer-desktop-nav");
@@ -2069,12 +2155,13 @@
     clearNode(bMob);
     for (const item of BUYER_NAV_ITEMS) {
       const lbl = lang === "ru" ? item.ru : item.en;
+      const mLbl = lang === "ru" ? (item.mobRu || item.ru) : (item.mobEn || item.en);
       const dBtn = el("button", "buyer-nav-link" + (state.buyerTab === item.id ? " is-active" : ""), lbl);
       dBtn.type = "button";
       dBtn.addEventListener("click", () => switchBuyerTab(item.id));
       bDesk.appendChild(dBtn);
 
-      const mBtn = el("button", "mobile-nav-btn" + (state.buyerTab === item.id ? " is-active" : ""), lbl);
+      const mBtn = el("button", "mobile-nav-btn" + (state.buyerTab === item.id ? " is-active" : ""), mLbl);
       mBtn.type = "button";
       mBtn.addEventListener("click", () => switchBuyerTab(item.id));
       bMob.appendChild(mBtn);
@@ -2082,8 +2169,10 @@
 
     const sSide = document.getElementById("seller-sidebar-nav");
     const sMob = document.getElementById("seller-mobile-nav");
+    const sSheet = document.getElementById("seller-sheet-links");
     clearNode(sSide);
     clearNode(sMob);
+    clearNode(sSheet);
     SELLER_NAV_ITEMS.forEach((item, idx) => {
       const lbl = lang === "ru" ? item.ru : item.en;
       const sBtn = el("button", "sidebar-link" + (state.sellerTab === item.id ? " is-active" : ""), lbl);
@@ -2091,13 +2180,28 @@
       sBtn.addEventListener("click", () => switchSellerTab(item.id));
       sSide.appendChild(sBtn);
 
-      if (idx < 5) {
-        const mBtn = el("button", "mobile-nav-btn" + (state.sellerTab === item.id ? " is-active" : ""), lbl);
+      if (idx < 3) {
+        const mLbl = lang === "ru" ? (item.mobRu || item.ru) : (item.mobEn || item.en);
+        const mBtn = el("button", "mobile-nav-btn" + (state.sellerTab === item.id ? " is-active" : ""), mLbl);
         mBtn.type = "button";
         mBtn.addEventListener("click", () => switchSellerTab(item.id));
         sMob.appendChild(mBtn);
+      } else {
+        const shBtn = el("button", "sidebar-link" + (state.sellerTab === item.id ? " is-active" : ""), lbl);
+        shBtn.type = "button";
+        shBtn.addEventListener("click", () => {
+          closeSellerMenuSheet();
+          switchSellerTab(item.id);
+        });
+        sSheet.appendChild(shBtn);
       }
     });
+
+    const inMoreMenu = SELLER_NAV_ITEMS.slice(3).some((it) => it.id === state.sellerTab);
+    const menuBtn = el("button", "mobile-nav-btn" + (inMoreMenu ? " is-active" : ""), lang === "ru" ? "Меню" : "Menu");
+    menuBtn.type = "button";
+    menuBtn.addEventListener("click", openSellerMenuSheet);
+    sMob.appendChild(menuBtn);
   }
 
   function switchBuyerTab(tabId) {
@@ -2123,11 +2227,33 @@
   }
 
   function openRoleGateway() {
+    closeBuyerAccountSheet();
+    closeSellerMenuSheet();
     state.role = null;
     saveVisitRole(null);
     document.getElementById("buyer-shell").classList.add("is-hidden");
     document.getElementById("seller-shell").classList.add("is-hidden");
     document.getElementById("role-gateway").classList.remove("is-hidden");
+  }
+
+  function extractSharedTargetFromSearch(searchStr) {
+    if (!searchStr) return null;
+    try {
+      const params = new URLSearchParams(searchStr);
+      const rawUrl = (params.get("url") || "").trim();
+      if (rawUrl) return rawUrl;
+      const rawText = (params.get("text") || "").trim();
+      if (!rawText) return null;
+      const urlMatch = rawText.match(/https?:\/\/[^\s]+/i);
+      if (urlMatch) return urlMatch[0];
+      const handleMatch = rawText.match(/@[A-Za-z0-9_.]{2,}/);
+      if (handleMatch) return handleMatch[0];
+      const domainMatch = rawText.match(/[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      if (domainMatch) return domainMatch[0];
+      return rawText;
+    } catch (_) {
+      return null;
+    }
   }
 
   function applyTranslations() {
@@ -2367,9 +2493,36 @@
     document.getElementById("ipg-check-btn").addEventListener("click", simulateIpGuardLogin);
     document.getElementById("ipg-verify-btn").addEventListener("click", verifyIpChallenge);
 
+    document.getElementById("buyer-mobile-account-btn").addEventListener("click", openBuyerAccountSheet);
+    document.getElementById("buyer-sheet-close").addEventListener("click", closeBuyerAccountSheet);
+    document.getElementById("buyer-account-sheet").addEventListener("click", (e) => {
+      if (e.target.id === "buyer-account-sheet") closeBuyerAccountSheet();
+    });
+    document.getElementById("seller-sheet-close").addEventListener("click", closeSellerMenuSheet);
+    document.getElementById("seller-menu-sheet").addEventListener("click", (e) => {
+      if (e.target.id === "seller-menu-sheet") closeSellerMenuSheet();
+    });
+    document.getElementById("seller-sheet-support").addEventListener("click", () => {
+      closeSellerMenuSheet();
+      document.getElementById("support-modal").classList.remove("is-hidden");
+    });
+
     applyTranslations();
-    if (state.role) enterRole(state.role);
-    else openRoleGateway();
+
+    const sharedTarget = extractSharedTargetFromSearch(window.location.search);
+    if (sharedTarget) {
+      state.activePresetOverrides = null;
+      state.manualDetailsEdited = false;
+      document.getElementById("bc-target").value = sharedTarget;
+      try { window.history.replaceState({}, "", window.location.pathname); } catch (_) {}
+      enterRole("buyer");
+      switchBuyerTab("buyer-result");
+      runLiveBuyerCheck(true);
+    } else if (state.role) {
+      enterRole(state.role);
+    } else {
+      openRoleGateway();
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);
