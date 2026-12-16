@@ -168,6 +168,22 @@ cargo check --manifest-path frontend/Cargo.toml --target wasm32-unknown-unknown
 
 ---
 
+## Мобильная версия и установка PWA на Android / iOS
+
+И веб-приложение на Leptos WASM (`frontend/`), и статический портал на GitHub Pages (`docs/`) адаптированы под мобильные экраны `360px–430px` с поддержкой безопасных отступов (`viewport-fit=cover`, `env(safe-area-inset-top)`, `env(safe-area-inset-bottom)`), фиксированной нижней 4-вкладочной навигацией, выдвижными Bottom Sheet меню и мобильными карточками заказов без горизонтального скролла.
+
+- **Android (Chrome / Edge — установка и Web Share Target):**
+  1. Откройте `https://cilanim.github.io/veriflow-rust/` (или локальный стенд) в Chrome на Android.
+  2. Нажмите меню браузера (`⋮`) → **«Установить приложение»** / **«Добавить на главный экран»** (используются `manifest.json` и `icon.svg`, режим `standalone`).
+  3. Благодаря настройке `share_target` в `manifest.json`, после установки VeriFlow появляется в системном меню **«Поделиться»** в Instagram, Telegram и браузере: переданная ссылка или `@профиль` из параметров `?url=` / `?text=` автоматически подставляется в поле проверки и запускает анализ в режиме покупателя.
+
+- **iOS (Safari — Add to Home Screen и адаптация ввода):**
+  1. Откройте VeriFlow в Safari на iPhone и нажмите кнопку **«Поделиться»** → **«На экран „Домой“»**.
+  2. Приложение запускается в полноэкранном режиме (`apple-mobile-web-app-capable`) с корректным отступом под Dynamic Island и нижний индикатор.
+  3. Для всех полей ввода заданы размер шрифта `16px` (`text-base` на мобильных экранах — без автозума Safari), профильные клавиатуры (`inputmode="url"`, `email`, `decimal`, `numeric`) и `autocomplete="one-time-code"` для 6-значного кода IP Guard.
+
+---
+
 ## Сценарий питч-демо (3 минуты)
 
 - **0:00 – 0:45 | RoleGateway и живая URL-инспекция в VeriFlow (Buyer Mode)**
