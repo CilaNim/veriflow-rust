@@ -719,11 +719,17 @@
     };
   }
 
-  const RENDER_PUBLIC_INSPECT_URL = "https://veriflow-backend-rukq.onrender.com/api/v1/public/inspect";
+  const RENDER_API_BASE = "https://veriflow-backend-rukq.onrender.com/api/v1";
+  const RENDER_PUBLIC_INSPECT_URL = `${RENDER_API_BASE}/public/inspect`;
+
+  // Wake free-tier Render container in background as soon as the site opens
+  if (typeof fetch === "function") {
+    fetch(`${RENDER_API_BASE}/health`, { mode: "cors" }).catch(() => {});
+  }
 
   async function tryBackendPublicInspect(rawTarget, overrides) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const payload = { target_input: rawTarget };
       if (overrides) {

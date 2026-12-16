@@ -9,7 +9,10 @@ use crate::types::{
     TrustedIpsResponse, UpdateRoleRequest, UserProfile, UserSettings, VerifyIpRequest,
 };
 
-pub const API_BASE: &str = "http://127.0.0.1:8000/api/v1";
+pub const API_BASE: &str = match option_env!("VERIFLOW_API_BASE") {
+    Some(url) => url,
+    None => "http://127.0.0.1:8000/api/v1",
+};
 
 #[derive(Deserialize)]
 struct ApiErrorBody {
