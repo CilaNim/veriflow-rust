@@ -125,7 +125,7 @@
                   autocorrect="off"
                   spellcheck="false"
                   class="input hero-input mono"
-                  value="shop.bags.kg"
+                  value=""
                   placeholder="https://... или @username"
                   autocomplete="off"
                 />
@@ -135,7 +135,6 @@
               <div class="platforms-row" id="bh-platforms-row"></div>
 
               <div class="details-toggle-row">
-                <div class="presets-row" id="buyer-presets"></div>
                 <button type="button" id="bc-toggle-details" class="btn-ghost" data-i18n="bhToggleDetails">
                   Параметры сделки ▾
                 </button>
@@ -145,11 +144,11 @@
                 <div class="grid-3">
                   <div class="field-group">
                     <label class="field-label" for="bc-seller-price" data-i18n="bcSellerPrice">Цена продавца</label>
-                    <input id="bc-seller-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="4500" />
+                    <input id="bc-seller-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="0" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-market-price" data-i18n="bcMarketPrice">Рыночная цена</label>
-                    <input id="bc-market-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="4800" />
+                    <input id="bc-market-price" type="number" inputmode="decimal" step="0.01" min="0.01" class="input mono" placeholder="0" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-currency" data-i18n="bcCurrency">Валюта</label>
@@ -170,17 +169,17 @@
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-reviews" data-i18n="bcReviews">Отзывов</label>
-                    <input id="bc-reviews" type="number" inputmode="decimal" min="0" class="input mono" placeholder="148" />
+                    <input id="bc-reviews" type="number" inputmode="decimal" min="0" class="input mono" placeholder="0" />
                   </div>
                   <div class="field-group">
                     <label class="field-label" for="bc-rating" data-i18n="bcRating">Рейтинг (0–5)</label>
-                    <input id="bc-rating" type="number" inputmode="decimal" step="0.1" min="0" max="5" class="input mono" placeholder="4.9" />
+                    <input id="bc-rating" type="number" inputmode="decimal" step="0.1" min="0" max="5" class="input mono" placeholder="0.0" />
                   </div>
                 </div>
 
                 <div class="field-group">
                   <label class="field-label" for="bc-email" data-i18n="bcEmail">Email продавца (если есть)</label>
-                  <input id="bc-email" type="email" inputmode="email" autocapitalize="none" class="input" placeholder="hello@shop.kg" />
+                  <input id="bc-email" type="email" inputmode="email" autocapitalize="none" class="input" placeholder="seller@example.com" />
                 </div>
 
                 <div class="checkbox-grid">
@@ -226,33 +225,6 @@
         <div class="grid-4" id="bh-advantages"></div>
 
         <div class="buyer-bottom-grid">
-          <div class="card sample-result-card" id="bh-sample-card">
-            <div class="sample-head">
-              <div>
-                <div class="section-mini-title" data-i18n="bhSampleTitle">Пример результата проверки</div>
-                <div class="sample-domain mono">shop.bags.kg</div>
-              </div>
-              <span class="badge badge-approve" data-i18n="bhSampleBadge">Низкий риск</span>
-            </div>
-            <div class="sample-score-row">
-              <div>
-                <span class="sample-score mono">82</span>
-                <span class="sample-denom mono">/100</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill fill-approve" style="width: 82%"></div>
-              </div>
-            </div>
-            <div class="sample-tags">
-              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag1">Возраст 410 дн.</span>
-              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag2">148 отзывов · 4.9</span>
-              <span class="mini-tag mini-tag-safe" data-i18n="bhSampleTag3">0 жалоб в базе</span>
-            </div>
-            <button type="button" id="btn-open-sample-report" class="btn-outline" data-i18n="bhSampleBtn">
-              Открыть полный отчёт →
-            </button>
-          </div>
-
           <div class="blush-tips-card">
             <div class="blush-top">
               <div class="blush-icon" id="blush-bag-slot"></div>
@@ -293,20 +265,20 @@
           <div class="trust-score-block">
             <div class="field-label uppercase-label" data-i18n="brTrustLabel">Индекс доверия</div>
             <div class="trust-number-row">
-              <span id="br-trust-score" class="trust-big-num mono">82</span>
+              <span id="br-trust-score" class="trust-big-num mono">—</span>
               <span class="trust-denom mono">/ 100</span>
             </div>
             <div class="progress-track">
-              <div id="br-trust-bar" class="progress-fill fill-approve" style="width: 82%"></div>
+              <div id="br-trust-bar" class="progress-fill" style="width: 0%"></div>
             </div>
           </div>
 
           <div class="trust-meta-block">
             <div class="trust-badge-row">
-              <span id="br-verdict-badge" class="badge badge-approve">SAFE</span>
-              <span id="br-platform-pill" class="mini-tag mono">instagram</span>
-              <span id="br-fetch-pill" class="mini-tag mono">OK</span>
-              <span id="br-latency-pill" class="mini-tag mono">0.42 ms</span>
+              <span id="br-verdict-badge" class="badge">—</span>
+              <span id="br-platform-pill" class="mini-tag mono">—</span>
+              <span id="br-fetch-pill" class="mini-tag mono">—</span>
+              <span id="br-latency-pill" class="mini-tag mono">—</span>
             </div>
             <div class="kpi-grid-3">
               <div class="mini-kpi">
@@ -493,7 +465,6 @@
       <header class="seller-topbar">
         <div class="seller-topbar-left">
           <span class="store-select mono" data-i18n="sellerStoreName">Мой магазин ⌄</span>
-          <span class="demo-badge mono" data-i18n="sellerDemoBadge">ДЕМО-ДАННЫЕ</span>
         </div>
 
         <div class="header-actions">
@@ -631,8 +602,8 @@
               <button type="button" id="btn-back-to-tx" class="btn-outline" data-i18n="smBackBtn">← К списку заказов</button>
               <div>
                 <div class="manual-head-inline">
-                  <h1 class="page-title mono" id="sm-order-title">Заказ #10482</h1>
-                  <span id="sm-status-badge" class="badge badge-review">На проверке</span>
+                  <h1 class="page-title mono" id="sm-order-title">—</h1>
+                  <span id="sm-status-badge" class="badge">—</span>
                 </div>
                 <p class="page-subtitle mono" id="sm-order-meta">—</p>
               </div>
@@ -650,10 +621,10 @@
               <div class="score-summary">
                 <div class="score-kpi">
                   <span class="kpi-label" data-i18n="smRiskScoreLabel">Итоговый скор риска</span>
-                  <span id="sm-risk-score" class="kpi-value mono">84%</span>
+                  <span id="sm-risk-score" class="kpi-value mono">0%</span>
                 </div>
                 <div class="progress-track">
-                  <div id="sm-risk-bar" class="progress-fill fill-block" style="width: 84%"></div>
+                  <div id="sm-risk-bar" class="progress-fill" style="width: 0%"></div>
                 </div>
               </div>
               <div id="sm-risk-indicators" class="stack-sm"></div>
@@ -848,16 +819,12 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
               <div class="grid-2">
                 <div class="field-group">
                   <label class="field-label" for="ipg-ip-input" data-i18n="ipgIpLabel">IP-адрес</label>
-                  <input id="ipg-ip-input" type="text" class="input mono" value="194.152.38.14" />
+                  <input id="ipg-ip-input" type="text" class="input mono" value="" placeholder="203.0.113.10" />
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="ipg-country-input" data-i18n="ipgCountryLabel">Страна</label>
-                  <input id="ipg-country-input" type="text" class="input mono uppercase" value="KG" />
+                  <input id="ipg-country-input" type="text" class="input mono uppercase" value="" placeholder="KG" />
                 </div>
-              </div>
-              <div class="presets-row">
-                <button type="button" id="ipg-btn-trusted" class="preset-btn" data-i18n="ipgPresetTrusted">Доверенный IP</button>
-                <button type="button" id="ipg-btn-unknown" class="preset-btn" data-i18n="ipgPresetUnknown">Незнакомый IP (DE)</button>
               </div>
               <button type="button" id="ipg-check-btn" class="btn-primary full-width" data-i18n="ipgRunBtn">Симулировать вход</button>
               <div id="ipg-status-box" class="empty-box"></div>
@@ -865,7 +832,6 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
               <div id="ipg-challenge-box" class="challenge-card is-hidden">
                 <div class="challenge-warn" data-i18n="ipgWarnTitle">Обнаружен вход с нового IP-адреса</div>
                 <p class="card-subtitle" id="ipg-challenge-desc"></p>
-                <div class="demo-hint-box mono" id="ipg-demo-code"></div>
                 <div class="challenge-input-row">
                   <input id="ipg-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" class="input mono" placeholder="000000" />
                   <button type="button" id="ipg-verify-btn" class="btn-primary" data-i18n="ipgVerifyBtn">Подтвердить IP</button>
@@ -907,13 +873,11 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
         <button type="button" id="sim-modal-close" class="btn-ghost">&times;</button>
       </div>
 
-      <div class="presets-row" id="tx-presets"></div>
-
       <form id="tx-scorer-form" class="stack-sm">
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-amount" data-i18n="txAmount">Сумма (сом)</label>
-            <input id="tx-amount" type="number" inputmode="decimal" step="1" min="1" class="input mono" value="12900" />
+            <input id="tx-amount" type="number" inputmode="decimal" step="1" min="1" class="input mono" value="" placeholder="1000" required />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-currency" data-i18n="txCurrency">Валюта</label>
@@ -934,44 +898,44 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-email">Email</label>
-            <input id="tx-email" type="email" inputmode="email" autocapitalize="none" class="input" value="akyl@mail.com" />
+            <input id="tx-email" type="email" inputmode="email" autocapitalize="none" class="input" value="" placeholder="customer@example.com" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-city" data-i18n="txCity">Город доставки</label>
-            <input id="tx-city" type="text" class="input" value="г. Бишкек" />
+            <input id="tx-city" type="text" class="input" value="" placeholder="г. Бишкек" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-items" data-i18n="txItems">Товаров</label>
-            <input id="tx-items" type="number" inputmode="decimal" min="1" class="input mono" value="3" />
+            <input id="tx-items" type="number" inputmode="decimal" min="1" class="input mono" value="1" />
           </div>
         </div>
 
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-card-country" data-i18n="txCardCountry">Страна карты</label>
-            <input id="tx-card-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="KG" />
+            <input id="tx-card-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="" placeholder="KG" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-ip-country" data-i18n="txIpCountry">Страна IP</label>
-            <input id="tx-ip-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="KZ" />
+            <input id="tx-ip-country" type="text" autocapitalize="characters" maxlength="4" class="input mono uppercase" value="" placeholder="KG" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-velocity" data-i18n="txVelocity">Попыток (10 мин)</label>
-            <input id="tx-velocity" type="number" inputmode="decimal" min="0" max="20" class="input mono" value="3" />
+            <input id="tx-velocity" type="number" inputmode="decimal" min="0" max="20" class="input mono" value="0" />
           </div>
         </div>
 
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="tx-age" data-i18n="txAccountAge">Возраст (дн.)</label>
-            <input id="tx-age" type="number" inputmode="decimal" min="0" class="input mono" value="5" />
+            <input id="tx-age" type="number" inputmode="decimal" min="0" class="input mono" value="" placeholder="0" />
           </div>
           <div class="field-group">
             <label class="field-label" for="tx-hour" data-i18n="txHour">Час (0-23)</label>
-            <input id="tx-hour" type="number" inputmode="decimal" min="0" max="23" class="input mono" value="3" />
+            <input id="tx-hour" type="number" inputmode="decimal" min="0" max="23" class="input mono" value="" placeholder="12" />
           </div>
           <label class="toggle-inline">
-            <input type="checkbox" id="tx-new-device" checked />
+            <input type="checkbox" id="tx-new-device" />
             <span data-i18n="txNewDevice">Новое устройство</span>
           </label>
         </div>

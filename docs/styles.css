@@ -534,7 +534,7 @@ body {
 
 .buyer-bottom-grid {
   display: grid;
-  grid-template-columns: 8fr 4fr;
+  grid-template-columns: 1fr;
   gap: 18px;
 }
 

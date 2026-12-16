@@ -6,6 +6,9 @@
   const CHECKLIST_KEY = "veriflow_docs_checklist";
   const HISTORY_KEY = "veriflow_docs_buyer_history";
   const COMPLAINTS_KEY = "veriflow_docs_complaints";
+  const ORDERS_KEY = "veriflow_docs_seller_orders";
+  const LOGS_KEY = "veriflow_docs_audit_logs";
+  const TRUSTED_IPS_KEY = "veriflow_docs_trusted_ips";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const state = {
@@ -15,19 +18,14 @@
     sellerTab: "seller-overview",
     platform: "instagram",
     detailsOpen: false,
-    activePresetOverrides: null,
     manualDetailsEdited: false,
     activeGuideCat: "marketplaces",
     checklist: loadJson(CHECKLIST_KEY, {}),
     history: loadJson(HISTORY_KEY, []),
-    complaints: loadJson(COMPLAINTS_KEY, {
-      "tech_discount_kg": 3,
-      "apple-iphone-sale.xyz": 5,
-      "w1ldberries-pay.xyz": 4,
-    }),
+    complaints: loadJson(COMPLAINTS_KEY, {}),
     currentReport: null,
-    orders: createSeedOrders(),
-    selectedOrderId: "#10482",
+    orders: loadJson(ORDERS_KEY, []),
+    selectedOrderId: null,
     txFilter: "ALL",
     txSearch: "",
     txPeriod: "all",
@@ -50,197 +48,11 @@
         { code: "NIGHT_HIGH_TICKET", weight: 15, ru: "Крупный ночной заказ (00–05 ч)", en: "Night High-Ticket" },
       ],
     },
-    auditLogs: [
-      { time: "14:12:04", module: "seller_overview", action: "load_queue", details: "Loaded 7 demo KGS orders" },
-      { time: "14:14:21", module: "seller_manual", action: "flag_review", details: "Order #10482 flagged (84% risk)" },
-      { time: "14:16:09", module: "ip_guard", action: "trusted_ip_check", details: "Verified session IP 194.152.38.14 (KG)" },
-    ],
+    auditLogs: loadJson(LOGS_KEY, []),
     backendConnected: false,
-    trustedIps: ["194.152.38.14", "172.58.12.44"],
+    trustedIps: loadJson(TRUSTED_IPS_KEY, []),
     activeChallenge: null,
   };
-
-  function createSeedOrders() {
-    return [
-      {
-        id: "#10482",
-        date: "14 дек",
-        dateEn: "14 Dec",
-        isToday: true,
-        customer: "akyl@mail.com",
-        city: "г. Бишкек",
-        items: 3,
-        amount: 12900,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "185.220.101.14",
-        ipCountry: "KZ",
-        isNewDevice: true,
-        failedAttempts: 3,
-        risk: 84,
-        mlScore: 81.2,
-        ruleScore: 87.5,
-        status: "REVIEW",
-        signalsRu: ["Новый IP (KZ)", "Новое устройство", "3 неудачные попытки"],
-        signalsEn: ["Foreign IP (KZ)", "New Device", "3 Failed Attempts"],
-        reasons: [
-          { source: "RULE", impact: 25, ru: "Несовпадение ГЕО: карта KG, IP из KZ", en: "Geo Mismatch: KG card on KZ IP" },
-          { source: "RULE", impact: 35, ru: "Всплеск попыток оплаты: 3 ошибки за 10 мин", en: "Velocity spike: 3 failed attempts in 10m" },
-          { source: "RULE", impact: 20, ru: "Новое устройство с зарубежного IP", en: "New device on foreign IP" },
-        ],
-        buyerSideRisks: [
-          { source: "RULE", impact: 15, ru: "Крупный чек в категории электроники — требуется 3-DS подтверждение", en: "High-ticket electronics order requires 3-DS check" },
-          { source: "ML", impact: 12, ru: "Риск оспаривания операции владельцем карты", en: "Potential unauthorized cardholder dispute risk" },
-        ],
-      },
-      {
-        id: "#10470",
-        date: "14 дек",
-        dateEn: "14 Dec",
-        isToday: true,
-        customer: "nurlan.t@inbox.ru",
-        city: "г. Бишкек",
-        items: 1,
-        amount: 7490,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "45.134.26.78",
-        ipCountry: "RU",
-        isNewDevice: true,
-        failedAttempts: 2,
-        risk: 86,
-        mlScore: 83.0,
-        ruleScore: 90.0,
-        status: "BLOCK",
-        signalsRu: ["Чужой IP (RU)", "Ночной чек", "Повторные ошибки"],
-        signalsEn: ["Foreign IP (RU)", "Night Order", "Repeat Failures"],
-        reasons: [
-          { source: "RULE", impact: 35, ru: "Серия неудачных попыток оплаты (velocity)", en: "Repeated card payment failures" },
-          { source: "RULE", impact: 25, ru: "Несовпадение страны карты и IP", en: "Card vs IP country mismatch" },
-        ],
-        buyerSideRisks: [
-          { source: "RULE", impact: 22, ru: "Риск компрометации карты при ночном заказе", en: "Potential compromised card during nighttime checkout" },
-        ],
-      },
-      {
-        id: "#10463",
-        date: "13 дек",
-        dateEn: "13 Dec",
-        isToday: false,
-        customer: "aizada.k@gmail.com",
-        city: "г. Бишкек",
-        items: 2,
-        amount: 18200,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "194.152.38.90",
-        ipCountry: "KG",
-        isNewDevice: true,
-        failedAttempts: 1,
-        risk: 58,
-        mlScore: 54.0,
-        ruleScore: 63.0,
-        status: "REVIEW",
-        signalsRu: ["Высокий чек", "Новое устройство"],
-        signalsEn: ["High Ticket", "New Device"],
-        reasons: [
-          { source: "RULE", impact: 25, ru: "Сумма заказа выше среднего чека магазина", en: "Order amount above store baseline" },
-        ],
-        buyerSideRisks: [
-          { source: "ML", impact: 14, ru: "Рекомендуется подтверждение доставки по SMS", en: "Recommend SMS delivery confirmation" },
-        ],
-      },
-      {
-        id: "#10459",
-        date: "13 дек",
-        dateEn: "13 Dec",
-        isToday: false,
-        customer: "meerim.s@gmail.com",
-        city: "г. Ош",
-        items: 1,
-        amount: 3200,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "194.152.38.14",
-        ipCountry: "KG",
-        isNewDevice: false,
-        failedAttempts: 0,
-        risk: 11,
-        mlScore: 14.0,
-        ruleScore: 0.0,
-        status: "APPROVE",
-        signalsRu: ["Доверенный профиль"],
-        signalsEn: ["Trusted Profile"],
-        reasons: [],
-        buyerSideRisks: [],
-      },
-      {
-        id: "#10451",
-        date: "12 дек",
-        dateEn: "12 Dec",
-        isToday: false,
-        customer: "timur.b@mail.ru",
-        city: "г. Бишкек",
-        items: 2,
-        amount: 5600,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "KG",
-        ip: "194.152.39.11",
-        ipCountry: "KG",
-        isNewDevice: false,
-        failedAttempts: 0,
-        risk: 15,
-        mlScore: 18.0,
-        ruleScore: 0.0,
-        status: "APPROVE",
-        signalsRu: ["ГЕО совпадает"],
-        signalsEn: ["Geo Match"],
-        reasons: [],
-        buyerSideRisks: [],
-      },
-      {
-        id: "#10447",
-        date: "11 дек",
-        dateEn: "11 Dec",
-        isToday: false,
-        customer: "fastdrop@tempmail.com",
-        city: "г. Бишкек",
-        items: 4,
-        amount: 24500,
-        currency: "сом",
-        paymentMethod: "Банковская карта",
-        paymentMethodEn: "Bank Card",
-        cardCountry: "US",
-        ip: "91.198.174.192",
-        ipCountry: "NL",
-        isNewDevice: true,
-        failedAttempts: 4,
-        risk: 94,
-        mlScore: 91.5,
-        ruleScore: 97.0,
-        status: "BLOCK",
-        signalsRu: ["Временный email", "ГЕО-разрыв", "4 ошибки оплаты"],
-        signalsEn: ["Disposable Email", "Geo Mismatch", "4 Failed Attempts"],
-        reasons: [
-          { source: "RULE", impact: 50, ru: "Массовый подбор карт (4 попытки)", en: "Burst card testing (4 attempts)" },
-          { source: "RULE", impact: 20, ru: "Одноразовый email tempmail.com", en: "Disposable email tempmail.com" },
-        ],
-        buyerSideRisks: [
-          { source: "RULE", impact: 30, ru: "Высокий риск мошенничества со стороны плательщика (stolen card)", en: "High stolen-card fraud risk from payer" },
-        ],
-      },
-    ];
-  }
 
   function loadLang() {
     try {
@@ -306,6 +118,7 @@
     const now = new Date().toTimeString().slice(0, 8);
     state.auditLogs.unshift({ time: now, module, action, details });
     if (state.auditLogs.length > 30) state.auditLogs.length = 30;
+    saveJson(LOGS_KEY, state.auditLogs);
     renderSellerAnalytics();
   }
 
@@ -535,17 +348,6 @@
           const fn = regEnt.vcardArray[1].find((item) => item[0] === "fn");
           if (fn && fn[3]) rdapRegistrar = String(fn[3]);
         }
-      }
-    }
-
-    // Known showcase fallback only for shop.bags.kg if RDAP .kg does not respond
-    if (info.hostname === "shop.bags.kg" && domainAgeDays === null) {
-      domainAgeDays = 410;
-      rdapRegistrar = "KG Registry";
-      fetchStatus = "OK";
-      if (!serverIp) {
-        serverIp = "194.152.38.44";
-        serverCountry = "KG";
       }
     }
 
@@ -802,14 +604,19 @@
   }
 
   async function runLiveBuyerCheck(saveToHistory) {
+    const targetInput = document.getElementById("bc-target");
+    const rawTarget = targetInput.value.trim();
+    if (!rawTarget) {
+      targetInput.focus();
+      return null;
+    }
     const btn = document.getElementById("bc-submit-btn");
-    const rawTarget = document.getElementById("bc-target").value.trim() || "shop.bags.kg";
     const lang = state.lang;
     btn.disabled = true;
     btn.textContent = lang === "ru" ? "Анализ Rust API..." : "Inspecting...";
 
-    let overrides = state.activePresetOverrides;
-    if (!overrides && state.manualDetailsEdited) {
+    let overrides = null;
+    if (state.manualDetailsEdited) {
       const sp = parseFloat(document.getElementById("bc-seller-price").value);
       const mp = parseFloat(document.getElementById("bc-market-price").value);
       const ageVal = parseInt(document.getElementById("bc-age").value, 10);
@@ -869,8 +676,15 @@
 
   function renderBuyerReport() {
     const rep = state.currentReport;
-    if (!rep) return;
     const lang = state.lang;
+    if (!rep) {
+      document.getElementById("br-target-sub").textContent = lang === "ru" ? "Введите ссылку на главной вкладке для проверки." : "Enter a URL on the Home tab to inspect.";
+      clearNode(document.getElementById("br-site-facts-grid"));
+      renderRiskCardList("br-buyer-risks-list", [], "Проверка ещё не запускалась.", "No inspection run yet.");
+      renderRiskCardList("br-seller-risks-list", [], "Проверка ещё не запускалась.", "No inspection run yet.");
+      renderRiskCardList("br-factors-list", [], "Проверка ещё не запускалась.", "No inspection run yet.");
+      return;
+    }
     const ins = rep.inspected;
 
     document.getElementById("br-target-sub").textContent = `${rep.targetInput} (${rep.normalized})`;
@@ -1333,33 +1147,6 @@
     { id: "other", label: "•••", color: "#6E6567", badge: null },
   ];
 
-  const BUYER_PRESETS = [
-    {
-      id: "bags",
-      ru: "shop.bags.kg",
-      en: "shop.bags.kg",
-      platform: "instagram",
-      target: "shop.bags.kg",
-      overrides: { sellerPrice: 4500, marketPrice: 4800, currency: "KGS", age: 410, reviews: 148, rating: 4.9, email: "hello@bags.kg", prepay: false, noPickup: false, personalCard: false },
-    },
-    {
-      id: "iphone",
-      ru: "apple-iphone-sale.xyz",
-      en: "apple-iphone-sale.xyz",
-      platform: "website",
-      target: "http://apple-iphone-sale.xyz/promo-sale",
-      overrides: { sellerPrice: 420, marketPrice: 1100, currency: "USD", age: 6, reviews: 1, rating: 2.8, email: "sales@tempmail.com", prepay: true, noPickup: true, personalCard: true },
-    },
-    {
-      id: "wb_clone",
-      ru: "w1ldberries-pay.xyz",
-      en: "w1ldberries-pay.xyz",
-      platform: "wildberries",
-      target: "http://w1ldberries-pay.xyz",
-      overrides: { sellerPrice: 180, marketPrice: 490, currency: "USD", age: 4, reviews: 0, rating: 0, email: "pay@guerrillamail.com", prepay: true, noPickup: true, personalCard: true },
-    },
-  ];
-
   function renderBuyerPlatforms() {
     const row = document.getElementById("bh-platforms-row");
     clearNode(row);
@@ -1422,33 +1209,6 @@
       ? ["Мониторинг заказов в реальном времени", "Ручная проверка и 7 правил защиты", "API, Webhook и IP Guard"]
       : ["Real-time checkout monitoring", "Manual review queue & 7 rules", "Webhook / API & IP Guard"];
     for (const c of checks) proList.appendChild(el("li", "", "✓ " + c));
-
-    const presetsEl = document.getElementById("buyer-presets");
-    clearNode(presetsEl);
-    for (const p of BUYER_PRESETS) {
-      const btn = el("button", "preset-btn", lang === "ru" ? p.ru : p.en);
-      btn.type = "button";
-      btn.addEventListener("click", async () => {
-        state.platform = p.platform;
-        state.activePresetOverrides = p.overrides;
-        state.manualDetailsEdited = false;
-        renderBuyerPlatforms();
-        document.getElementById("bc-target").value = p.target;
-        document.getElementById("bc-seller-price").value = String(p.overrides.sellerPrice);
-        document.getElementById("bc-market-price").value = String(p.overrides.marketPrice);
-        document.getElementById("bc-currency").value = p.overrides.currency;
-        document.getElementById("bc-age").value = String(p.overrides.age);
-        document.getElementById("bc-reviews").value = String(p.overrides.reviews);
-        document.getElementById("bc-rating").value = String(p.overrides.rating);
-        document.getElementById("bc-email").value = p.overrides.email;
-        document.getElementById("bc-prepay").checked = p.overrides.prepay;
-        document.getElementById("bc-no-pickup").checked = p.overrides.noPickup;
-        document.getElementById("bc-personal-card").checked = p.overrides.personalCard;
-        await runLiveBuyerCheck(true);
-        switchBuyerTab("buyer-result");
-      });
-      presetsEl.appendChild(btn);
-    }
   }
 
   function renderBuyerHistory() {
@@ -1675,31 +1435,38 @@
 
     const barWrap = document.getElementById("so-bar-chart");
     clearNode(barWrap);
-    const days = [
-      { label: "10 дек", a: 14, r: 2, b: 1 },
-      { label: "11 дек", a: 18, r: 3, b: 2 },
-      { label: "12 дек", a: 16, r: 2, b: 1 },
-      { label: "13 дек", a: 21, r: 4, b: 2 },
-      { label: "14 дек", a: Math.max(4, approved * 4), r: Math.max(1, review * 2), b: Math.max(1, blocked * 2) },
-    ];
-    const svg = svgEl("svg", { width: "440", height: "160", viewBox: "0 0 440 160" });
-    days.forEach((d, idx) => {
-      const x = 28 + idx * 82;
-      const scale = 4.2;
-      const hA = d.a * scale;
-      const hR = d.r * scale;
-      const hB = d.b * scale;
-      const yA = 130 - hA;
-      const yR = yA - hR;
-      const yB = yR - hB;
-      svg.appendChild(svgEl("rect", { x, y: yA, width: 32, height: hA, rx: 3, fill: "#216E39" }));
-      svg.appendChild(svgEl("rect", { x, y: yR, width: 32, height: hR, rx: 3, fill: "#B56A10" }));
-      svg.appendChild(svgEl("rect", { x, y: yB, width: 32, height: hB, rx: 3, fill: "#B92D2D" }));
-      const txt = svgEl("text", { x: x + 16, y: 150, "text-anchor": "middle", "font-size": "11", fill: "#6E6567" });
-      txt.textContent = d.label;
-      svg.appendChild(txt);
-    });
-    barWrap.appendChild(svg);
+    if (total === 0) {
+      barWrap.appendChild(el("div", "empty-box", lang === "ru" ? "Пока нет проверенных заказов. Создайте первый через «+ Тестовый заказ»." : "No checked orders yet. Create one via «+ Test Order»."));
+    } else {
+      const byDate = {};
+      for (const o of state.orders) {
+        const lbl = lang === "ru" ? o.date : o.dateEn;
+        if (!byDate[lbl]) byDate[lbl] = { label: lbl, a: 0, r: 0, b: 0 };
+        if (o.status === "APPROVE") byDate[lbl].a += 1;
+        else if (o.status === "REVIEW") byDate[lbl].r += 1;
+        else byDate[lbl].b += 1;
+      }
+      const days = Object.values(byDate).slice(0, 5);
+      const maxDay = Math.max(1, ...days.map((d) => d.a + d.r + d.b));
+      const scale = 110 / maxDay;
+      const svg = svgEl("svg", { width: "440", height: "160", viewBox: "0 0 440 160" });
+      days.forEach((d, idx) => {
+        const x = 28 + idx * 82;
+        const hA = d.a * scale;
+        const hR = d.r * scale;
+        const hB = d.b * scale;
+        const yA = 130 - hA;
+        const yR = yA - hR;
+        const yB = yR - hB;
+        svg.appendChild(svgEl("rect", { x, y: yA, width: 32, height: hA, rx: 3, fill: "#216E39" }));
+        svg.appendChild(svgEl("rect", { x, y: yR, width: 32, height: hR, rx: 3, fill: "#B56A10" }));
+        svg.appendChild(svgEl("rect", { x, y: yB, width: 32, height: hB, rx: 3, fill: "#B92D2D" }));
+        const txt = svgEl("text", { x: x + 16, y: 150, "text-anchor": "middle", "font-size": "11", fill: "#6E6567" });
+        txt.textContent = d.label;
+        svg.appendChild(txt);
+      });
+      barWrap.appendChild(svg);
+    }
 
     const donutWrap = document.getElementById("so-donut-chart");
     clearNode(donutWrap);
@@ -1731,10 +1498,19 @@
     const cardsBox = document.getElementById("so-suspicious-cards");
     clearNode(cardsBox);
     const suspicious = state.orders.filter((o) => o.status !== "APPROVE").slice(0, 4);
-    suspicious.forEach((o) => {
-      tbody.appendChild(renderOrderRow(o, lang));
-      cardsBox.appendChild(renderOrderCard(o, lang));
-    });
+    if (suspicious.length === 0) {
+      const tr = document.createElement("tr");
+      const td = el("td", "card-subtitle", lang === "ru" ? "Подозрительных заказов пока нет." : "No suspicious orders yet.");
+      td.colSpan = 6;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      cardsBox.appendChild(el("div", "empty-box", lang === "ru" ? "Подозрительных заказов пока нет." : "No suspicious orders yet."));
+    } else {
+      suspicious.forEach((o) => {
+        tbody.appendChild(renderOrderRow(o, lang));
+        cardsBox.appendChild(renderOrderCard(o, lang));
+      });
+    }
   }
 
   function renderSellerTransactions() {
@@ -1798,7 +1574,26 @@
   function renderSellerManual() {
     const lang = state.lang;
     const order = state.orders.find((o) => o.id === state.selectedOrderId) || state.orders[0];
-    if (!order) return;
+    if (!order) {
+      document.getElementById("sm-order-title").textContent = lang === "ru" ? "Нет выбранного заказа" : "No order selected";
+      document.getElementById("sm-order-meta").textContent = lang === "ru" ? "Добавьте заказ через «+ Тестовый заказ»." : "Add an order via «+ Test Order».";
+      const badge = document.getElementById("sm-status-badge");
+      badge.className = "badge";
+      badge.textContent = "—";
+      clearNode(document.getElementById("sm-order-info"));
+      document.getElementById("sm-risk-score").textContent = "0%";
+      const bar = document.getElementById("sm-risk-bar");
+      bar.style.width = "0%";
+      bar.className = "progress-fill";
+      clearNode(document.getElementById("sm-risk-indicators"));
+      const whyBox = document.getElementById("sm-why-reasons");
+      clearNode(whyBox);
+      whyBox.appendChild(el("div", "empty-box", lang === "ru" ? "Нет данных для разбора." : "No order data to review."));
+      const buyerBox = document.getElementById("sm-buyer-reasons");
+      clearNode(buyerBox);
+      buyerBox.appendChild(el("div", "empty-box", lang === "ru" ? "Нет данных для разбора." : "No order data to review."));
+      return;
+    }
 
     document.getElementById("sm-order-title").textContent = (lang === "ru" ? "Заказ " : "Order ") + order.id;
     document.getElementById("sm-order-meta").textContent = `${lang === "ru" ? order.date : order.dateEn} · ${order.amount.toLocaleString("ru-RU")} ${order.currency}`;
@@ -1876,6 +1671,7 @@
     const order = state.orders.find((o) => o.id === state.selectedOrderId);
     if (!order) return;
     order.status = newStatus;
+    saveJson(ORDERS_KEY, state.orders);
     logAudit("seller_manual", "override_decision", `${order.id} -> ${newStatus}`);
     renderSellerManual();
     renderSellerOverview();
@@ -1910,10 +1706,20 @@
   }
 
   function renderSellerAnalytics() {
+    const lang = state.lang;
     const tbody = document.getElementById("sa-log-tbody");
     clearNode(tbody);
     const cardsBox = document.getElementById("sa-log-cards");
     clearNode(cardsBox);
+    if (state.auditLogs.length === 0) {
+      const tr = document.createElement("tr");
+      const td = el("td", "card-subtitle", lang === "ru" ? "Журнал действий пока пуст." : "Activity log is empty.");
+      td.colSpan = 4;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      cardsBox.appendChild(el("div", "empty-box", lang === "ru" ? "Журнал действий пока пуст." : "Activity log is empty."));
+      return;
+    }
     for (const row of state.auditLogs) {
       const tr = document.createElement("tr");
       tr.appendChild(el("td", "mono", row.time));
@@ -1943,17 +1749,22 @@
   const RATES = { KGS: 0.0115, USD: 1.0, EUR: 1.08, KZT: 0.0021, RUB: 0.011 };
 
   function submitSimOrder() {
-    const amount = Math.max(1, parseFloat(document.getElementById("tx-amount").value) || 1000);
+    const amount = Math.max(1, parseFloat(document.getElementById("tx-amount").value) || 0);
+    if (!amount) {
+      document.getElementById("tx-amount").focus();
+      return;
+    }
     const currency = document.getElementById("tx-currency").value || "KGS";
     const category = document.getElementById("tx-category").value || "electronics";
-    const email = document.getElementById("tx-email").value.trim() || "buyer@mail.com";
-    const city = document.getElementById("tx-city").value.trim() || "г. Бишкек";
+    const email = document.getElementById("tx-email").value.trim() || "customer@example.com";
+    const city = document.getElementById("tx-city").value.trim() || "—";
     const items = Math.max(1, parseInt(document.getElementById("tx-items").value, 10) || 1);
     const cardCountry = document.getElementById("tx-card-country").value.trim().toUpperCase() || "KG";
     const ipCountry = document.getElementById("tx-ip-country").value.trim().toUpperCase() || "KG";
     const velocity = Math.max(0, parseInt(document.getElementById("tx-velocity").value, 10) || 0);
     const age = Math.max(0, parseInt(document.getElementById("tx-age").value, 10) || 0);
-    const hour = Math.min(23, Math.max(0, parseInt(document.getElementById("tx-hour").value, 10) || 12));
+    const hourVal = parseInt(document.getElementById("tx-hour").value, 10);
+    const hour = isNaN(hourVal) ? new Date().getHours() : Math.min(23, Math.max(0, hourVal));
     const isNewDevice = Boolean(document.getElementById("tx-new-device").checked);
 
     const amountUsd = amount * (RATES[currency] || 1);
@@ -2001,11 +1812,14 @@
     const risk = Math.round(ruleScore >= 75 || mlScore >= 88 ? Math.max(raw, threshold) : raw);
     const status = risk >= threshold && state.sellerSettings.autoBlock ? "BLOCK" : risk >= 35 ? "REVIEW" : "APPROVE";
 
-    const id = "#" + (10483 + state.orders.length);
+    const nowDate = new Date();
+    const dateRu = nowDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+    const dateEn = nowDate.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+    const id = "#" + (10001 + state.orders.length);
     state.orders.unshift({
       id,
-      date: "14 дек",
-      dateEn: "14 Dec",
+      date: dateRu,
+      dateEn: dateEn,
       isToday: true,
       customer: email,
       city,
@@ -2015,7 +1829,7 @@
       paymentMethod: "Банковская карта",
       paymentMethodEn: "Bank Card",
       cardCountry,
-      ip: "185.220.101.14",
+      ip: "—",
       ipCountry,
       isNewDevice,
       failedAttempts: velocity,
@@ -2029,6 +1843,7 @@
       buyerSideRisks,
     });
 
+    saveJson(ORDERS_KEY, state.orders);
     state.selectedOrderId = id;
     logAudit("seller_simulator", "analyze_order", `${id} -> ${status} (${risk}%)`);
     document.getElementById("sim-modal").classList.add("is-hidden");
@@ -2043,6 +1858,10 @@
     const box = document.getElementById("ipg-trusted-list");
     clearNode(box);
     const lang = state.lang;
+    if (state.trustedIps.length === 0) {
+      box.appendChild(el("div", "empty-box", lang === "ru" ? "Список доверенных IP пока пуст." : "No trusted IPs saved yet."));
+      return;
+    }
     state.trustedIps.forEach((ip) => {
       const row = el("div", "trusted-ip-row");
       row.appendChild(el("span", "mono", ip));
@@ -2052,6 +1871,7 @@
       btn.addEventListener("click", () => {
         if (state.trustedIps.length <= 1) return;
         state.trustedIps = state.trustedIps.filter((item) => item !== ip);
+        saveJson(TRUSTED_IPS_KEY, state.trustedIps);
         logAudit("ip_guard", "revoke_ip", ip);
         renderTrustedIps();
       });
@@ -2079,7 +1899,6 @@
       statusBox.textContent = lang === "ru" ? `IP_CONFIRMATION_REQUIRED: Незнакомый IP ${ip} (${country}).` : `IP_CONFIRMATION_REQUIRED: Unknown IP ${ip} (${country}).`;
       statusBox.className = "subpanel subpanel-risk risk-text mono";
       document.getElementById("ipg-challenge-desc").textContent = lang === "ru" ? `Введите 6-значный код для ${ip}.` : `Enter 6-digit code for ${ip}.`;
-      document.getElementById("ipg-demo-code").textContent = (lang === "ru" ? "Демо-код: " : "Demo code: ") + code;
       document.getElementById("ipg-code-input").value = "";
       challengeBox.classList.remove("is-hidden");
     }
@@ -2089,7 +1908,10 @@
     if (!state.activeChallenge) return;
     const entered = document.getElementById("ipg-code-input").value.trim();
     if (entered !== state.activeChallenge.code) return;
-    if (!state.trustedIps.includes(state.activeChallenge.ip)) state.trustedIps.push(state.activeChallenge.ip);
+    if (!state.trustedIps.includes(state.activeChallenge.ip)) {
+      state.trustedIps.push(state.activeChallenge.ip);
+      saveJson(TRUSTED_IPS_KEY, state.trustedIps);
+    }
     const confirmed = state.activeChallenge.ip;
     state.activeChallenge = null;
     document.getElementById("ipg-challenge-box").classList.add("is-hidden");
@@ -2292,29 +2114,6 @@
       txCat.appendChild(o);
     });
 
-    const txPre = document.getElementById("tx-presets");
-    clearNode(txPre);
-    [
-      { ru: "Подозрительный КГ-заказ", en: "Suspicious KG Order", amt: "12900", cur: "KGS", cat: "electronics", em: "akyl@mail.com", cc: "KG", ic: "KZ", vel: "3", age: "5", hr: "3", nd: true },
-      { ru: "Обычная покупка", en: "Normal Order", amt: "3200", cur: "KGS", cat: "retail", em: "meerim@gmail.com", cc: "KG", ic: "KG", vel: "0", age: "280", hr: "14", nd: false },
-    ].forEach((p) => {
-      const b = el("button", "preset-btn", state.lang === "ru" ? p.ru : p.en);
-      b.type = "button";
-      b.addEventListener("click", () => {
-        document.getElementById("tx-amount").value = p.amt;
-        document.getElementById("tx-currency").value = p.cur;
-        document.getElementById("tx-category").value = p.cat;
-        document.getElementById("tx-email").value = p.em;
-        document.getElementById("tx-card-country").value = p.cc;
-        document.getElementById("tx-ip-country").value = p.ic;
-        document.getElementById("tx-velocity").value = p.vel;
-        document.getElementById("tx-age").value = p.age;
-        document.getElementById("tx-hour").value = p.hr;
-        document.getElementById("tx-new-device").checked = p.nd;
-      });
-      txPre.appendChild(b);
-    });
-
     renderNavs();
     renderBuyerPlatforms();
     renderBuyerHomeBlocks();
@@ -2346,14 +2145,8 @@
     document.querySelectorAll(".js-switch-role").forEach((b) => b.addEventListener("click", openRoleGateway));
     document.getElementById("buyer-brand-btn").addEventListener("click", () => switchBuyerTab("buyer-home"));
 
-    // CRITICAL FIX: clear preset overrides when user types/pastes a custom URL!
-    document.getElementById("bc-target").addEventListener("input", () => {
-      state.activePresetOverrides = null;
-    });
-
     ["bc-seller-price", "bc-market-price", "bc-age", "bc-reviews", "bc-rating", "bc-email", "bc-prepay", "bc-no-pickup", "bc-personal-card", "bc-stock-photos"].forEach((id) => {
       document.getElementById(id).addEventListener("change", () => {
-        state.activePresetOverrides = null;
         state.manualDetailsEdited = true;
       });
     });
@@ -2365,16 +2158,10 @@
 
     document.getElementById("buyer-check-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await runLiveBuyerCheck(true);
-      switchBuyerTab("buyer-result");
+      const report = await runLiveBuyerCheck(true);
+      if (report) switchBuyerTab("buyer-result");
     });
 
-    document.getElementById("btn-open-sample-report").addEventListener("click", async () => {
-      document.getElementById("bc-target").value = "shop.bags.kg";
-      state.activePresetOverrides = BUYER_PRESETS[0].overrides;
-      await runLiveBuyerCheck(true);
-      switchBuyerTab("buyer-result");
-    });
     document.getElementById("btn-read-tips").addEventListener("click", () => switchBuyerTab("buyer-tips"));
     document.getElementById("btn-try-pro").addEventListener("click", () => enterRole("seller"));
     document.getElementById("btn-back-buyer-home").addEventListener("click", () => switchBuyerTab("buyer-home"));
@@ -2392,7 +2179,7 @@
       const n = state.currentReport.normalized;
       state.complaints[n] = Number(state.complaints[n] || 0) + 1;
       saveJson(COMPLAINTS_KEY, state.complaints);
-      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, state.activePresetOverrides, state.complaints[n]);
+      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, null, state.complaints[n]);
       state.currentReport = rep;
       renderBuyerReport();
     });
@@ -2401,7 +2188,7 @@
       const n = state.currentReport.normalized;
       state.complaints[n] = Math.max(0, Number(state.complaints[n] || 0) - 1);
       saveJson(COMPLAINTS_KEY, state.complaints);
-      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, state.activePresetOverrides, state.complaints[n]);
+      const rep = scoreDualUrlInBrowser(state.currentReport.inspected, null, state.complaints[n]);
       state.currentReport = rep;
       renderBuyerReport();
     });
@@ -2488,14 +2275,6 @@
     document.getElementById("btn-open-support-modal").addEventListener("click", () => document.getElementById("support-modal").classList.remove("is-hidden"));
     document.getElementById("support-modal-close").addEventListener("click", () => document.getElementById("support-modal").classList.add("is-hidden"));
 
-    document.getElementById("ipg-btn-trusted").addEventListener("click", () => {
-      document.getElementById("ipg-ip-input").value = state.trustedIps[0] || "194.152.38.14";
-      document.getElementById("ipg-country-input").value = "KG";
-    });
-    document.getElementById("ipg-btn-unknown").addEventListener("click", () => {
-      document.getElementById("ipg-ip-input").value = "185.220.101.14";
-      document.getElementById("ipg-country-input").value = "DE";
-    });
     document.getElementById("ipg-check-btn").addEventListener("click", simulateIpGuardLogin);
     document.getElementById("ipg-verify-btn").addEventListener("click", verifyIpChallenge);
 
@@ -2517,7 +2296,6 @@
 
     const sharedTarget = extractSharedTargetFromSearch(window.location.search);
     if (sharedTarget) {
-      state.activePresetOverrides = null;
       state.manualDetailsEdited = false;
       document.getElementById("bc-target").value = sharedTarget;
       try { window.history.replaceState({}, "", window.location.pathname); } catch (_) {}
