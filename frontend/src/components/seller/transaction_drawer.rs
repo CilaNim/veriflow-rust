@@ -93,9 +93,9 @@ pub fn TransactionDrawer() -> impl IntoView {
                     });
 
                     view! {
-                        <div class="px-6 py-4 border-b border-[#EAE3E1] flex items-start justify-between gap-3 bg-white">
-                            <div>
-                                <div class="flex items-center gap-2">
+                        <div class="px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 border-b border-[#EAE3E1] flex items-start justify-between gap-3 bg-white">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <h2 class="text-base font-bold text-[#1D191A]">
                                         {t.drawer_title}
                                     </h2>
@@ -106,21 +106,21 @@ pub fn TransactionDrawer() -> impl IntoView {
                                         </span>
                                     })}
                                 </div>
-                                <div class="mt-1 font-mono tabular-nums text-xs text-[#6E6567]">
+                                <div class="mt-1 font-mono tabular-nums text-xs text-[#6E6567] break-all">
                                     {format!("{} · {:.2} {} (${:.2} USD)", tx.id, tx.amount, tx.currency, tx.amount_usd)}
                                 </div>
                             </div>
 
                             <button
                                 type="button"
-                                class="px-3 py-1 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#1D191A]"
+                                class="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#1D191A] touch-manipulation shrink-0"
                                 on:click=move |_| ctx.selected_tx.set(None)
                             >
                                 {t.close}
                             </button>
                         </div>
 
-                        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+                        <div class="flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-6">
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
                                     <div class="text-[11px] text-[#6E6567]">{t.drawer_ml_score}</div>
@@ -172,7 +172,7 @@ pub fn TransactionDrawer() -> impl IntoView {
                                     </div>
                                     <div>
                                         <dt class="text-[#6E6567]">{t.drawer_ip}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A] break-all">
                                             {format!("{} ({})", tx.ip_address, tx.ip_country)}
                                         </dd>
                                     </div>
@@ -270,9 +270,9 @@ pub fn TransactionDrawer() -> impl IntoView {
                                                             type="button"
                                                             class=move || {
                                                                 if override_verdict.get() == v {
-                                                                    "py-1.5 px-2 rounded-xl border border-[#6B242B] bg-[#6B242B] text-white text-xs font-semibold"
+                                                                    "min-h-[44px] py-2 px-2 rounded-xl border border-[#6B242B] bg-[#6B242B] text-white text-xs font-semibold touch-manipulation"
                                                                 } else {
-                                                                    "py-1.5 px-2 rounded-xl border border-[#EAE3E1] bg-white text-[#1D191A] hover:bg-[#FAF8F7] text-xs font-medium"
+                                                                    "min-h-[44px] py-2 px-2 rounded-xl border border-[#EAE3E1] bg-white text-[#1D191A] hover:bg-[#FAF8F7] text-xs font-medium touch-manipulation"
                                                                 }
                                                             }
                                                             on:click=move |_| override_verdict.set(v.to_string())
@@ -291,7 +291,7 @@ pub fn TransactionDrawer() -> impl IntoView {
                                         </label>
                                         <textarea
                                             rows="2"
-                                            class="w-full px-3 py-2 text-xs bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
+                                            class="w-full px-3 py-2 text-base md:text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                             placeholder=t.drawer_override_note_placeholder
                                             prop:value=move || override_note.get()
                                             on:input=move |ev| override_note.set(event_target_value(&ev))
@@ -317,7 +317,7 @@ pub fn TransactionDrawer() -> impl IntoView {
                                     <button
                                         type="submit"
                                         disabled=move || saving.get()
-                                        class="w-full py-2 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60 transition-colors"
+                                        class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60 transition-colors touch-manipulation"
                                     >
                                         {move || {
                                             let cur_t = texts(ctx.lang.get());

@@ -93,7 +93,7 @@ pub fn BuyerHistoryView() -> impl IntoView {
     let filters = ["ALL", "SAFE", "CAUTION", "SCAM"];
 
     view! {
-        <div class="space-y-6">
+        <div class="space-y-6 pb-24 md:pb-10">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 class="text-xl font-bold text-[#1D191A]">
@@ -107,7 +107,7 @@ pub fn BuyerHistoryView() -> impl IntoView {
                 <button
                     type="button"
                     disabled=move || exporting.get()
-                    class="px-4 py-2 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60"
+                    class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-60 touch-manipulation"
                     on:click=on_export_csv
                 >
                     {move || texts(ctx.lang.get()).bhist_export_csv}
@@ -148,7 +148,7 @@ pub fn BuyerHistoryView() -> impl IntoView {
 
             <div class="bg-white border border-[#EAE3E1] rounded-2xl overflow-hidden">
                 <div class="p-4 border-b border-[#EAE3E1] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                    <div class="inline-flex flex-wrap gap-1 p-1 bg-[#FAF8F7] border border-[#EAE3E1] rounded-xl">
+                    <div class="flex overflow-x-auto whitespace-nowrap gap-1 p-1 bg-[#FAF8F7] border border-[#EAE3E1] rounded-xl max-w-full">
                         {filters
                             .into_iter()
                             .map(|code| {
@@ -157,9 +157,9 @@ pub fn BuyerHistoryView() -> impl IntoView {
                                         type="button"
                                         class=move || {
                                             if verdict_filter.get() == code {
-                                                "px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#1D191A] border border-[#EAE3E1]"
+                                                "min-h-[44px] shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#1D191A] border border-[#EAE3E1] touch-manipulation"
                                             } else {
-                                                "px-3 py-1 rounded-lg text-xs font-medium text-[#6E6567]"
+                                                "min-h-[44px] shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-[#6E6567] touch-manipulation"
                                             }
                                         }
                                         on:click=move |_| verdict_filter.set(code.to_string())
@@ -182,7 +182,7 @@ pub fn BuyerHistoryView() -> impl IntoView {
                     <div class="w-full md:w-72">
                         <input
                             type="text"
-                            class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
+                            class="w-full h-11 px-3 py-1.5 text-base md:text-sm bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                             placeholder=move || texts(ctx.lang.get()).bhist_search_placeholder
                             prop:value=move || search_query.get()
                             on:input=move |ev| search_query.set(event_target_value(&ev))
@@ -211,14 +211,14 @@ pub fn BuyerHistoryView() -> impl IntoView {
                                 let row_click = row.clone();
                                 view! {
                                     <div
-                                        class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#FAF8F7] cursor-pointer transition-colors"
+                                        class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#FAF8F7] cursor-pointer transition-colors touch-manipulation"
                                         on:click=move |_| {
                                             ctx.selected_buyer_check.set(Some(row_click.clone()));
                                             ctx.navigate(AppPage::BuyerResult);
                                         }
                                     >
                                         <div class="min-w-0">
-                                            <div class="font-mono text-sm font-semibold text-[#1D191A] truncate">
+                                            <div class="font-mono text-sm font-semibold text-[#1D191A] break-all">
                                                 {row.target_input}
                                             </div>
                                             <div class="mt-0.5 text-xs text-[#6E6567] flex flex-wrap items-center gap-2">

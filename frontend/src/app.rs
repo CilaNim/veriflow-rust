@@ -109,6 +109,7 @@ pub struct AppContext {
     pub selected_tx: RwSignal<Option<TransactionRecord>>,
     pub selected_manual_tx: RwSignal<Option<TransactionRecord>>,
     pub show_seller_sim: RwSignal<bool>,
+    pub shared_target_url: RwSignal<Option<String>>,
     pub refresh_tick: RwSignal<u64>,
 }
 
@@ -264,12 +265,79 @@ fn load_initial_session() -> Option<AuthResponse> {
     LocalStorage::get::<AuthResponse>(STORAGE_SESSION_KEY).ok()
 }
 
+fn clean_token(raw: &str) -> &str {
+    raw.trim_matches(|c: char| matches!(c, ',' | '.' | ';' | ')' | ']' | '"' | '\'' | '<' | '>'))
+}
+
+fn extract_target_from_text(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    for token in trimmed.split_whitespace() {
+        let candidate = clean_token(token);
+        let lower = candidate.to_ascii_lowercase();
+        if lower.starts_with("http://") || lower.starts_with("https://") {
+            return Some(candidate.to_string());
+        }
+    }
+
+    for token in trimmed.split_whitespace() {
+        let candidate = clean_token(token);
+        if candidate.starts_with('@') && candidate.len() > 1 {
+            return Some(candidate.to_string());
+        }
+        if let Some((left, right)) = candidate.split_once('.') {
+            if !left.is_empty()
+                && !right.is_empty()
+                && left.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+                && right.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            {
+                return Some(candidate.to_string());
+            }
+        }
+    }
+
+    Some(trimmed.to_string())
+}
+
+fn extract_shared_target_url() -> Option<String> {
+    let window = web_sys::window()?;
+    let search = window.location().search().ok()?;
+    if search.trim().is_empty() {
+        return None;
+    }
+    let params = web_sys::UrlSearchParams::new_with_str(&search).ok()?;
+    if let Some(url) = params.get("url") {
+        let trimmed = url.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    if let Some(text) = params.get("text") {
+        if let Some(extracted) = extract_target_from_text(&text) {
+            return Some(extracted);
+        }
+    }
+    None
+}
+
 #[component]
 pub fn App() -> impl IntoView {
-    let initial_role = load_initial_visit_role();
-    let initial_page = match initial_role {
-        Some(UserRole::Seller) => AppPage::SellerOverview,
-        _ => AppPage::BuyerHome,
+    let shared_target = extract_shared_target_url();
+    let mut initial_role = load_initial_visit_role();
+    if shared_target.is_some() {
+        initial_role = Some(UserRole::Buyer);
+        let _ = SessionStorage::set(STORAGE_VISIT_ROLE_KEY, UserRole::Buyer.as_str());
+    }
+    let initial_page = if shared_target.is_some() {
+        AppPage::BuyerHome
+    } else {
+        match initial_role {
+            Some(UserRole::Seller) => AppPage::SellerOverview,
+            _ => AppPage::BuyerHome,
+        }
     };
 
     let ctx = AppContext {
@@ -285,6 +353,7 @@ pub fn App() -> impl IntoView {
         selected_tx: create_rw_signal(None),
         selected_manual_tx: create_rw_signal(None),
         show_seller_sim: create_rw_signal(false),
+        shared_target_url: create_rw_signal(shared_target),
         refresh_tick: create_rw_signal(0),
     };
 
@@ -318,7 +387,7 @@ pub fn App() -> impl IntoView {
     });
 
     view! {
-        <div class="min-h-screen bg-[#FAF8F7] text-[#1D191A]">
+        <div class="min-h-[100dvh] overflow-x-hidden bg-[#FAF8F7] text-[#1D191A]">
             <Show
                 when=move || ctx.role_selected.get().is_some()
                 fallback=move || view! { <RoleGatewayView /> }
@@ -350,7 +419,7 @@ pub fn App() -> impl IntoView {
                             </SellerLayout>
                         }.into_view(),
                         _ => view! {
-                            <div class="min-h-screen flex flex-col">
+                            <div class="min-h-[100dvh] flex flex-col">
                                 <BuyerNavbar />
                                 <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
                                     {move || match ctx.active_page.get() {

@@ -9,10 +9,10 @@ pub fn RoleGatewayView() -> impl IntoView {
 
     view! {
         <div
-            class="min-h-screen bg-[#FAF8F7] text-[#1D191A] flex flex-col"
+            class="min-h-[100dvh] bg-[#FAF8F7] text-[#1D191A] flex flex-col"
             style="background-image: radial-gradient(circle at 72% 28%, rgba(107, 36, 43, 0.07), transparent 55%);"
         >
-            <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-4">
+            <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-xl bg-[#6B242B] text-white flex items-center justify-center font-mono text-xs font-semibold">
                         "VF"
@@ -43,9 +43,9 @@ pub fn RoleGatewayView() -> impl IntoView {
                             type="button"
                             class=move || {
                                 if ctx.lang.get() == Lang::Ru {
-                                    "px-2.5 py-1 rounded-lg bg-[#6B242B] text-white"
+                                    "min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg bg-[#6B242B] text-white touch-manipulation"
                                 } else {
-                                    "px-2.5 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A]"
+                                    "min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A] touch-manipulation"
                                 }
                             }
                             on:click=move |_| ctx.set_lang(Lang::Ru)
@@ -56,9 +56,9 @@ pub fn RoleGatewayView() -> impl IntoView {
                             type="button"
                             class=move || {
                                 if ctx.lang.get() == Lang::En {
-                                    "px-2.5 py-1 rounded-lg bg-[#6B242B] text-white"
+                                    "min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg bg-[#6B242B] text-white touch-manipulation"
                                 } else {
-                                    "px-2.5 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A]"
+                                    "min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg text-[#6E6567] hover:text-[#1D191A] touch-manipulation"
                                 }
                             }
                             on:click=move |_| ctx.set_lang(Lang::En)
@@ -83,8 +83,8 @@ pub fn RoleGatewayView() -> impl IntoView {
                         </p>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-6 flex flex-col justify-between gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-6">
                             <div class="space-y-4">
                                 <div>
                                     <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6B242B]">
@@ -116,14 +116,14 @@ pub fn RoleGatewayView() -> impl IntoView {
 
                             <button
                                 type="button"
-                                class="w-full py-2.5 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white transition-colors"
+                                class="w-full py-3.5 px-4 min-h-[44px] touch-manipulation rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white transition-colors"
                                 on:click=move |_| ctx.select_role(UserRole::Buyer)
                             >
                                 {move || texts(ctx.lang.get()).gateway_buyer_cta}
                             </button>
                         </div>
 
-                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-6 flex flex-col justify-between gap-6">
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-6">
                             <div class="space-y-4">
                                 <div>
                                     <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6B242B]">
@@ -155,7 +155,7 @@ pub fn RoleGatewayView() -> impl IntoView {
 
                             <button
                                 type="button"
-                                class="w-full py-2.5 px-4 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-sm font-semibold text-[#1D191A] transition-colors"
+                                class="w-full py-3.5 px-4 min-h-[44px] touch-manipulation rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-sm font-semibold text-[#1D191A] transition-colors"
                                 on:click=move |_| ctx.select_role(UserRole::Seller)
                             >
                                 {move || texts(ctx.lang.get()).gateway_seller_cta}

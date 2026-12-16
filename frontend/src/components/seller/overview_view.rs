@@ -44,7 +44,7 @@ pub fn SellerOverviewView() -> impl IntoView {
     });
 
     view! {
-        <div class="space-y-6">
+        <div class="space-y-6 pb-24 md:pb-10">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 class="text-xl font-bold text-[#1D191A]">
@@ -57,7 +57,7 @@ pub fn SellerOverviewView() -> impl IntoView {
 
                 <button
                     type="button"
-                    class="px-4 py-2 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white self-start sm:self-auto"
+                    class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white self-start sm:self-auto touch-manipulation"
                     on:click=move |_| ctx.show_seller_sim.set(true)
                 >
                     {move || texts(ctx.lang.get()).stx_new_test}
@@ -72,7 +72,7 @@ pub fn SellerOverviewView() -> impl IntoView {
                 })
             }}
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <KpiCard
                     label=Signal::derive(move || texts(ctx.lang.get()).sover_kpi_checked.to_string())
                     value=Signal::derive(move || {
@@ -133,7 +133,7 @@ pub fn SellerOverviewView() -> impl IntoView {
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div class="w-full">
                         {move || {
                             let points = metrics
                                 .get()
@@ -155,7 +155,7 @@ pub fn SellerOverviewView() -> impl IntoView {
                                 .max(1) as f64;
 
                             view! {
-                                <svg class="w-full h-44" viewBox="0 0 460 165">
+                                <svg class="w-full h-auto" viewBox="0 0 460 165">
                                     {points
                                         .into_iter()
                                         .take(7)
@@ -244,20 +244,81 @@ pub fn SellerOverviewView() -> impl IntoView {
             </div>
 
             <div class="bg-white border border-[#EAE3E1] rounded-2xl overflow-hidden">
-                <div class="px-5 py-4 border-b border-[#EAE3E1] flex items-center justify-between">
+                <div class="px-5 py-4 border-b border-[#EAE3E1] flex items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-[#1D191A]">
                         {move || texts(ctx.lang.get()).sover_recent_suspicious}
                     </h2>
                     <button
                         type="button"
-                        class="text-xs font-semibold text-[#6B242B] hover:underline"
+                        class="min-h-[44px] px-2 text-xs font-semibold text-[#6B242B] hover:underline touch-manipulation shrink-0"
                         on:click=move |_| ctx.navigate(AppPage::SellerTransactions)
                     >
                         {move || texts(ctx.lang.get()).sover_view_all}
                     </button>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="md:hidden divide-y divide-[#EAE3E1]">
+                    {move || {
+                        let lang = ctx.lang.get();
+                        let t = texts(lang);
+                        if loading.get() && suspicious.get().is_empty() {
+                            return view! {
+                                <div class="py-8 px-4 text-center text-xs text-[#6E6567]">{t.loading}</div>
+                            }.into_view();
+                        }
+                        let rows = suspicious.get();
+                        if rows.is_empty() {
+                            return view! {
+                                <div class="py-8 px-4 text-center text-xs text-[#6E6567]">{t.dash_empty}</div>
+                            }.into_view();
+                        }
+                        rows.into_iter()
+                            .map(|tx| {
+                                let tx_click = tx.clone();
+                                let display_order = if tx.order_number.is_empty() {
+                                    tx.id.clone()
+                                } else {
+                                    tx.order_number.clone()
+                                };
+                                let city_label = if tx.delivery_city.is_empty() {
+                                    tx.ip_country.clone()
+                                } else {
+                                    tx.delivery_city.clone()
+                                };
+                                let amt_cur = if tx.currency == "KGS" && lang == Lang::Ru {
+                                    "сом".to_string()
+                                } else {
+                                    tx.currency.clone()
+                                };
+                                view! {
+                                    <div
+                                        class="p-4 space-y-2.5 hover:bg-[#FAF8F7] cursor-pointer touch-manipulation"
+                                        on:click=move |_| ctx.open_manual_review(tx_click.clone())
+                                    >
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-mono tabular-nums text-xs font-semibold text-[#1D191A] break-all">
+                                                {display_order}
+                                            </span>
+                                            <StatusBadge status=tx.final_status />
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2 text-xs">
+                                            <div class="min-w-0">
+                                                <div class="font-medium text-[#1D191A] break-all">{tx.user_email}</div>
+                                                <div class="text-[11px] text-[#6E6567]">{city_label}</div>
+                                            </div>
+                                            <div class="font-mono tabular-nums font-semibold text-[#1D191A] shrink-0">
+                                                {format!("{:.0} {}", tx.amount, amt_cur)}
+                                            </div>
+                                        </div>
+                                        <RiskBar score=tx.risk_score />
+                                    </div>
+                                }
+                            })
+                            .collect_view()
+                    }}
+                </div>
+
+                <div class="hidden md:block overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-[#FAF8F7] border-b border-[#EAE3E1] text-[11px] font-semibold text-[#6E6567] uppercase tracking-wider">

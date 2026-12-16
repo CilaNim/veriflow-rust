@@ -8,7 +8,7 @@ pub fn BuyerBlogView() -> impl IntoView {
     let ctx = use_context::<AppContext>().expect("AppContext must be provided");
 
     view! {
-        <div class="space-y-6">
+        <div class="space-y-6 pb-24 md:pb-10">
             <div>
                 <h1 class="text-xl font-bold text-[#1D191A]">
                     {move || texts(ctx.lang.get()).bblog_title}
@@ -76,7 +76,7 @@ pub fn BuyerBlogView() -> impl IntoView {
                 </div>
                 <button
                     type="button"
-                    class="px-5 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white shrink-0"
+                    class="min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white shrink-0 touch-manipulation"
                     on:click=move |_| ctx.select_role(UserRole::Seller)
                 >
                     {move || texts(ctx.lang.get()).bblog_pro_cta}

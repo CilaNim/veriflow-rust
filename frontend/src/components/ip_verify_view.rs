@@ -53,8 +53,8 @@ pub fn IpVerifyView() -> impl IntoView {
     };
 
     view! {
-        <div class="min-h-screen bg-[#FAF8F7] flex items-center justify-center px-4 py-10">
-            <div class="w-full max-w-[440px] bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-5">
+        <div class="min-h-[100dvh] bg-[#FAF8F7] flex items-center justify-center px-4 py-6 sm:py-10">
+            <div class="w-full max-w-md mx-auto bg-white border border-[#EAE3E1] rounded-2xl p-5 sm:p-8 space-y-5">
                 {move || {
                     let t = texts(ctx.lang.get());
                     let Some(challenge) = ctx.pending_ip_challenge.get() else {
@@ -76,12 +76,12 @@ pub fn IpVerifyView() -> impl IntoView {
 
                         <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] space-y-2 text-xs">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[#6E6567]">{t.ip_verify_email_label}</span>
-                                <span class="font-mono font-medium text-[#1D191A]">{challenge.masked_email}</span>
+                                <span class="text-[#6E6567] shrink-0">{t.ip_verify_email_label}</span>
+                                <span class="font-mono font-medium text-[#1D191A] break-all text-right">{challenge.masked_email}</span>
                             </div>
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[#6E6567]">{t.ip_verify_ip_label}</span>
-                                <span class="font-mono tabular-nums font-medium text-[#B56A10]">
+                                <span class="text-[#6E6567] shrink-0">{t.ip_verify_ip_label}</span>
+                                <span class="font-mono tabular-nums font-medium text-[#B56A10] break-all text-right">
                                     {format!("{} ({})", challenge.detected_ip, challenge.detected_country)}
                                 </span>
                             </div>
@@ -103,9 +103,12 @@ pub fn IpVerifyView() -> impl IntoView {
                                 </label>
                                 <input
                                     type="text"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    autocomplete="one-time-code"
                                     maxlength="6"
                                     required
-                                    class="w-full px-3 py-2.5 text-center font-mono tabular-nums text-lg tracking-widest bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
+                                    class="w-full h-12 px-3 py-2 text-center font-mono tabular-nums text-base md:text-sm tracking-widest bg-white border border-[#EAE3E1] rounded-xl focus:outline-none focus:border-[#6B242B]"
                                     placeholder=t.ip_verify_code_placeholder
                                     prop:value=move || code.get()
                                     on:input=move |ev| code.set(event_target_value(&ev))
@@ -123,7 +126,7 @@ pub fn IpVerifyView() -> impl IntoView {
                             <button
                                 type="submit"
                                 disabled=move || loading.get()
-                                class="w-full py-2.5 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 transition-colors"
+                                class="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 transition-colors touch-manipulation"
                             >
                                 {move || {
                                     let cur_t = texts(ctx.lang.get());
@@ -133,7 +136,7 @@ pub fn IpVerifyView() -> impl IntoView {
 
                             <button
                                 type="button"
-                                class="w-full py-2 px-4 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#6E6567]"
+                                class="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#6E6567] touch-manipulation"
                                 on:click=move |_| ctx.set_pending_challenge(None)
                             >
                                 {t.ip_verify_back}

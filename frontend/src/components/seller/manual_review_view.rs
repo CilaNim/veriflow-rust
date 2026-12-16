@@ -55,11 +55,11 @@ pub fn SellerManualReviewView() -> impl IntoView {
     };
 
     view! {
-        <div class="max-w-5xl mx-auto space-y-6">
+        <div class="max-w-5xl mx-auto space-y-6 pb-24 md:pb-10">
             <div>
                 <button
                     type="button"
-                    class="px-3.5 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A]"
+                    class="min-h-[44px] px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
                     on:click=move |_| ctx.navigate(AppPage::SellerTransactions)
                 >
                     {move || texts(ctx.lang.get()).sman_back}
@@ -136,7 +136,7 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-4">
                                 <h2 class="text-sm font-bold text-[#1D191A]">{t.sman_order_info}</h2>
                                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
@@ -146,13 +146,13 @@ pub fn SellerManualReviewView() -> impl IntoView {
                                     </div>
                                     <div>
                                         <dt class="text-[#6E6567]">{t.drawer_card}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A] break-all">
                                             {format!("{}****{} ({})", tx.card_bin, tx.card_last4, tx.card_country)}
                                         </dd>
                                     </div>
                                     <div>
                                         <dt class="text-[#6E6567]">{t.drawer_ip}</dt>
-                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A]">
+                                        <dd class="mt-0.5 font-mono tabular-nums text-[#1D191A] break-all">
                                             {format!("{} ({})", tx.ip_address, tx.ip_country)}
                                         </dd>
                                     </div>
@@ -185,7 +185,7 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div class="bg-[#FBF4F3] border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
                                 <h2 class="text-sm font-bold text-[#1D191A]">{t.sman_seller_risks}</h2>
                                 {if sorted_reasons.is_empty() {
@@ -263,11 +263,11 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             })
                         }}
 
-                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 flex flex-wrap gap-3">
+                        <div class="sticky bottom-16 md:static z-20 bg-white/95 border border-[#EAE3E1] rounded-2xl p-3 sm:p-5 -mx-2 sm:mx-0 grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
                             <button
                                 type="button"
                                 disabled=move || saving.get()
-                                class="px-5 py-2.5 rounded-xl bg-[#216E39] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#216E39] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 touch-manipulation"
                                 on:click=move |_| apply_decision("APPROVE")
                             >
                                 {t.sman_btn_approve}
@@ -275,7 +275,7 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             <button
                                 type="button"
                                 disabled=move || saving.get()
-                                class="px-5 py-2.5 rounded-xl bg-[#B92D2D] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#B92D2D] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 touch-manipulation"
                                 on:click=move |_| apply_decision("BLOCK")
                             >
                                 {t.sman_btn_block}
@@ -283,7 +283,7 @@ pub fn SellerManualReviewView() -> impl IntoView {
                             <button
                                 type="button"
                                 disabled=move || saving.get()
-                                class="px-5 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-[#1D191A] text-xs font-semibold disabled:opacity-60"
+                                class="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-[#1D191A] text-xs font-semibold disabled:opacity-60 touch-manipulation"
                                 on:click=move |_| apply_decision("REVIEW")
                             >
                                 {t.sman_btn_hold}

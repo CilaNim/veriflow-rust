@@ -177,11 +177,11 @@ pub fn SellerSimulatorModal() -> impl IntoView {
 
     view! {
         <div
-            class="fixed inset-0 z-50 bg-[#1D191A]/40 flex items-center justify-center p-4"
+            class="fixed inset-0 z-50 bg-[#1D191A]/40 flex items-end sm:items-center justify-center sm:p-4"
             on:click=move |_| ctx.show_seller_sim.set(false)
         >
             <div
-                class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-4"
+                class="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto bg-white border border-[#EAE3E1] rounded-t-2xl sm:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
                 on:click=move |ev| ev.stop_propagation()
             >
                 <div class="flex items-center justify-between gap-3">
@@ -195,7 +195,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                     </div>
                     <button
                         type="button"
-                        class="px-3 py-1 rounded-xl border border-[#EAE3E1] text-xs font-medium"
+                        class="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl border border-[#EAE3E1] text-xs font-medium touch-manipulation shrink-0"
                         on:click=move |_| ctx.show_seller_sim.set(false)
                     >
                         {move || texts(ctx.lang.get()).close}
@@ -205,28 +205,28 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                 <div class="flex flex-wrap gap-1.5">
                     <button
                         type="button"
-                        class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs"
+                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
                         on:click=move |_| apply_preset("legit")
                     >
                         {move || texts(ctx.lang.get()).sim_preset_legit}
                     </button>
                     <button
                         type="button"
-                        class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs"
+                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
                         on:click=move |_| apply_preset("geo")
                     >
                         {move || texts(ctx.lang.get()).sim_preset_geo}
                     </button>
                     <button
                         type="button"
-                        class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs"
+                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
                         on:click=move |_| apply_preset("velocity")
                     >
                         {move || texts(ctx.lang.get()).sim_preset_velocity}
                     </button>
                     <button
                         type="button"
-                        class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs"
+                        class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-[#FAF8F7] hover:bg-[#F7EFF0] text-xs touch-manipulation"
                         on:click=move |_| apply_preset("crypto")
                     >
                         {move || texts(ctx.lang.get()).sim_preset_crypto}
@@ -241,9 +241,10 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             </label>
                             <input
                                 type="number"
+                                inputmode="decimal"
                                 step="0.01"
                                 min="0.01"
-                                class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || amount.get()
                                 on:input=move |ev| amount.set(event_target_value(&ev))
                             />
@@ -253,7 +254,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                                 {move || texts(ctx.lang.get()).sim_currency}
                             </label>
                             <select
-                                class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || currency.get()
                                 on:change=move |ev| currency.set(event_target_value(&ev))
                             >
@@ -265,7 +266,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                                 {move || texts(ctx.lang.get()).sim_category}
                             </label>
                             <select
-                                class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || category.get()
                                 on:change=move |ev| category.set(event_target_value(&ev))
                             >
@@ -284,7 +285,11 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             </label>
                             <input
                                 type="email"
-                                class="w-full px-3 py-1.5 text-sm bg-white border border-[#EAE3E1] rounded-xl"
+                                inputmode="email"
+                                autocomplete="email"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || email.get()
                                 on:input=move |ev| email.set(event_target_value(&ev))
                             />
@@ -295,7 +300,9 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             </label>
                             <input
                                 type="text"
-                                class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || ip_address.get()
                                 on:input=move |ev| ip_address.set(event_target_value(&ev))
                             />
@@ -303,7 +310,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                         <div class="flex items-end">
                             <button
                                 type="button"
-                                class="w-full py-1.5 px-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs font-medium"
+                                class="w-full min-h-[44px] h-11 px-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] text-xs font-medium touch-manipulation"
                                 on:click=move |_| {
                                     let info = ctx.current_ip.get_untracked();
                                     ip_address.set(info.ip);
@@ -323,7 +330,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             <input
                                 type="text"
                                 maxlength="4"
-                                class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || card_country.get()
                                 on:input=move |ev| card_country.set(event_target_value(&ev))
                             />
@@ -335,7 +342,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             <input
                                 type="text"
                                 maxlength="4"
-                                class="w-full px-3 py-1.5 text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono uppercase bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || ip_country.get()
                                 on:input=move |ev| ip_country.set(event_target_value(&ev))
                             />
@@ -346,7 +353,8 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             </label>
                             <input
                                 type="number"
-                                class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                inputmode="decimal"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || simulated_velocity.get()
                                 on:input=move |ev| simulated_velocity.set(event_target_value(&ev))
                             />
@@ -357,18 +365,20 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                             </label>
                             <input
                                 type="number"
+                                inputmode="decimal"
                                 min="0"
                                 max="23"
-                                class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                class="w-full h-11 px-3 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                 prop:value=move || transaction_hour.get()
                                 on:input=move |ev| transaction_hour.set(event_target_value(&ev))
                             />
                         </div>
                     </div>
 
-                    <label class="inline-flex items-center gap-2 text-xs text-[#1D191A] cursor-pointer">
+                    <label class="inline-flex items-center gap-2.5 min-h-[44px] text-xs text-[#1D191A] cursor-pointer touch-manipulation">
                         <input
                             type="checkbox"
+                            class="w-5 h-5"
                             prop:checked=move || is_new_device.get()
                             on:change=move |ev| is_new_device.set(event_target_checked(&ev))
                         />
@@ -386,7 +396,7 @@ pub fn SellerSimulatorModal() -> impl IntoView {
                     <button
                         type="submit"
                         disabled=move || submitting.get()
-                        class="w-full py-2.5 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60"
+                        class="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 touch-manipulation"
                     >
                         {move || {
                             let t = texts(ctx.lang.get());

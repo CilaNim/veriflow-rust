@@ -175,18 +175,31 @@ pub fn BuyerHomeView() -> impl IntoView {
         run_check();
     };
 
+    create_effect(move |_| {
+        if let Some(shared) = ctx.shared_target_url.get() {
+            let trimmed = shared.trim().to_string();
+            ctx.shared_target_url.set(None);
+            if !trimmed.is_empty() {
+                target_input.set(trimmed);
+                use_deal_overrides.set(false);
+                platform_explicit.set(false);
+                run_check();
+            }
+        }
+    });
+
     let platforms = ["instagram", "telegram", "wildberries", "ozon", "lalafo", "website"];
     let currencies = ["KGS", "USD", "KZT", "RUB", "EUR"];
 
     view! {
-        <div class="space-y-8">
+        <div class="space-y-8 pb-24 md:pb-10">
             <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div class="lg:col-span-5 space-y-4">
                     <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#F7EFF0] border border-[#E5CFD1] text-xs font-semibold text-[#6B242B]">
                         {move || texts(ctx.lang.get()).bh_hero_badge}
                     </span>
 
-                    <h1 class="text-3xl sm:text-4xl font-bold text-[#1D191A] leading-tight tracking-tight">
+                    <h1 class="text-3xl sm:text-[44px] font-bold text-[#1D191A] leading-tight tracking-tight">
                         <span>{move || texts(ctx.lang.get()).bh_hero_title_pre}</span>
                         <span class="text-[#6B242B]">{move || texts(ctx.lang.get()).bh_hero_title_accent}</span>
                     </h1>
@@ -198,8 +211,11 @@ pub fn BuyerHomeView() -> impl IntoView {
                     <form class="space-y-3" on:submit=on_submit>
                         <div class="flex flex-col sm:flex-row gap-2 bg-white border border-[#EAE3E1] rounded-2xl p-1.5">
                             <input
-                                type="text"
-                                class="flex-1 px-3 py-2 text-sm font-mono bg-transparent focus:outline-none"
+                                type="url"
+                                inputmode="url"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                class="w-full h-12 px-3 py-2 text-base md:text-sm font-mono bg-transparent focus:outline-none"
                                 placeholder=move || texts(ctx.lang.get()).bh_input_placeholder
                                 prop:value=move || target_input.get()
                                 on:input=move |ev| {
@@ -211,7 +227,7 @@ pub fn BuyerHomeView() -> impl IntoView {
                             <button
                                 type="submit"
                                 disabled=move || submitting.get()
-                                class="px-5 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 shrink-0"
+                                class="w-full sm:w-auto h-12 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-sm font-semibold text-white disabled:opacity-60 shrink-0 touch-manipulation"
                             >
                                 {move || {
                                     let t = texts(ctx.lang.get());
@@ -233,9 +249,9 @@ pub fn BuyerHomeView() -> impl IntoView {
                                                 type="button"
                                                 class=move || {
                                                     if platform.get() == p {
-                                                        "px-3 py-1 rounded-full text-xs font-semibold bg-[#F7EFF0] border border-[#6B242B] text-[#6B242B]"
+                                                        "min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F7EFF0] border border-[#6B242B] text-[#6B242B] touch-manipulation"
                                                     } else {
-                                                        "px-3 py-1 rounded-full text-xs font-medium bg-white border border-[#EAE3E1] text-[#1D191A]"
+                                                        "min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-[#EAE3E1] text-[#1D191A] touch-manipulation"
                                                     }
                                                 }
                                                 on:click=move |_| {
@@ -255,28 +271,28 @@ pub fn BuyerHomeView() -> impl IntoView {
                             <div class="flex flex-wrap gap-1.5">
                                 <button
                                     type="button"
-                                    class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A]"
+                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
                                     on:click=move |_| apply_preset("safe")
                                 >
                                     {move || texts(ctx.lang.get()).bh_preset_safe}
                                 </button>
                                 <button
                                     type="button"
-                                    class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A]"
+                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
                                     on:click=move |_| apply_preset("iphone")
                                 >
                                     {move || texts(ctx.lang.get()).bh_preset_iphone}
                                 </button>
                                 <button
                                     type="button"
-                                    class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A]"
+                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
                                     on:click=move |_| apply_preset("insta")
                                 >
                                     {move || texts(ctx.lang.get()).bh_preset_insta}
                                 </button>
                                 <button
                                     type="button"
-                                    class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A]"
+                                    class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white hover:bg-[#F7EFF0] text-[11px] font-medium text-[#1D191A] touch-manipulation"
                                     on:click=move |_| apply_preset("crypto")
                                 >
                                     {move || texts(ctx.lang.get()).bh_preset_crypto}
@@ -285,7 +301,7 @@ pub fn BuyerHomeView() -> impl IntoView {
 
                             <button
                                 type="button"
-                                class="px-2.5 py-1 rounded-lg border border-[#EAE3E1] bg-white text-[11px] font-medium text-[#6E6567]"
+                                class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[#EAE3E1] bg-white text-[11px] font-medium text-[#6E6567] touch-manipulation"
                                 on:click=move |_| show_details.update(|v| *v = !*v)
                             >
                                 {move || {
@@ -297,15 +313,16 @@ pub fn BuyerHomeView() -> impl IntoView {
 
                         <Show when=move || show_details.get()>
                             <div class="bg-white border border-[#EAE3E1] rounded-2xl p-4 space-y-3">
-                                <div class="grid grid-cols-3 gap-2.5">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     <div>
                                         <label class="block text-[11px] text-[#6E6567] mb-1">
                                             {move || texts(ctx.lang.get()).bh_seller_price_label}
                                         </label>
                                         <input
                                             type="number"
+                                            inputmode="decimal"
                                             step="0.01"
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || seller_price.get()
                                             on:input=move |ev| {
                                                 seller_price.set(event_target_value(&ev));
@@ -319,8 +336,9 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         </label>
                                         <input
                                             type="number"
+                                            inputmode="decimal"
                                             step="0.01"
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || market_price.get()
                                             on:input=move |ev| {
                                                 market_price.set(event_target_value(&ev));
@@ -333,7 +351,7 @@ pub fn BuyerHomeView() -> impl IntoView {
                                             {move || texts(ctx.lang.get()).bh_currency_label}
                                         </label>
                                         <select
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || currency.get()
                                             on:change=move |ev| {
                                                 currency.set(event_target_value(&ev));
@@ -345,14 +363,15 @@ pub fn BuyerHomeView() -> impl IntoView {
                                     </div>
                                 </div>
 
-                                <div class="grid grid-cols-3 gap-2.5">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     <div>
                                         <label class="block text-[11px] text-[#6E6567] mb-1">
                                             {move || texts(ctx.lang.get()).bh_account_age_label}
                                         </label>
                                         <input
                                             type="number"
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            inputmode="decimal"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || account_age_days.get()
                                             on:input=move |ev| {
                                                 account_age_days.set(event_target_value(&ev));
@@ -366,7 +385,8 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         </label>
                                         <input
                                             type="number"
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            inputmode="decimal"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || review_count.get()
                                             on:input=move |ev| {
                                                 review_count.set(event_target_value(&ev));
@@ -380,8 +400,9 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         </label>
                                         <input
                                             type="number"
+                                            inputmode="decimal"
                                             step="0.1"
-                                            class="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#EAE3E1] rounded-xl"
+                                            class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm font-mono bg-white border border-[#EAE3E1] rounded-xl"
                                             prop:value=move || rating.get()
                                             on:input=move |ev| {
                                                 rating.set(event_target_value(&ev));
@@ -396,8 +417,11 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         {move || texts(ctx.lang.get()).bh_contact_email_label}
                                     </label>
                                     <input
-                                        type="text"
-                                        class="w-full px-2.5 py-1.5 text-xs bg-white border border-[#EAE3E1] rounded-xl"
+                                        type="email"
+                                        inputmode="email"
+                                        autocapitalize="none"
+                                        autocorrect="off"
+                                        class="w-full h-11 px-2.5 py-1.5 text-base md:text-sm bg-white border border-[#EAE3E1] rounded-xl"
                                         prop:value=move || contact_email.get()
                                         on:input=move |ev| {
                                             contact_email.set(event_target_value(&ev));
@@ -407,9 +431,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#1D191A]">
-                                    <label class="flex items-center gap-2 cursor-pointer">
+                                    <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer touch-manipulation">
                                         <input
                                             type="checkbox"
+                                            class="w-5 h-5"
                                             prop:checked=move || requires_full_prepayment.get()
                                             on:change=move |ev| {
                                                 requires_full_prepayment.set(event_target_checked(&ev));
@@ -418,9 +443,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_prepayment}</span>
                                     </label>
-                                    <label class="flex items-center gap-2 cursor-pointer">
+                                    <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer touch-manipulation">
                                         <input
                                             type="checkbox"
+                                            class="w-5 h-5"
                                             prop:checked=move || refuses_pickup.get()
                                             on:change=move |ev| {
                                                 refuses_pickup.set(event_target_checked(&ev));
@@ -429,9 +455,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_no_pickup}</span>
                                     </label>
-                                    <label class="flex items-center gap-2 cursor-pointer">
+                                    <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer touch-manipulation">
                                         <input
                                             type="checkbox"
+                                            class="w-5 h-5"
                                             prop:checked=move || uses_personal_card_transfer.get()
                                             on:change=move |ev| {
                                                 uses_personal_card_transfer.set(event_target_checked(&ev));
@@ -440,9 +467,10 @@ pub fn BuyerHomeView() -> impl IntoView {
                                         />
                                         <span>{move || texts(ctx.lang.get()).bh_flag_personal_card}</span>
                                     </label>
-                                    <label class="flex items-center gap-2 cursor-pointer">
+                                    <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer touch-manipulation">
                                         <input
                                             type="checkbox"
+                                            class="w-5 h-5"
                                             prop:checked=move || stock_photos_suspected.get()
                                             on:change=move |ev| {
                                                 stock_photos_suspected.set(event_target_checked(&ev));
@@ -467,7 +495,7 @@ pub fn BuyerHomeView() -> impl IntoView {
 
                 <div class="lg:col-span-4 flex items-center justify-center">
                     <div
-                        class="w-64 h-64 rounded-full flex items-center justify-center"
+                        class="w-full max-w-[280px] aspect-square mx-auto rounded-full flex items-center justify-center"
                         style="background: radial-gradient(circle, #EED9D8 0%, #FAF8F7 72%);"
                     >
                         <div class="relative w-52 bg-white border border-[#EAE3E1] rounded-2xl p-3" style="transform: rotate(-3deg);">
@@ -563,7 +591,7 @@ pub fn BuyerHomeView() -> impl IntoView {
 
                     <button
                         type="button"
-                        class="px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A]"
+                        class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
                         on:click=move |_| {
                             apply_preset("safe");
                             run_check();
@@ -584,7 +612,7 @@ pub fn BuyerHomeView() -> impl IntoView {
                     </div>
                     <button
                         type="button"
-                        class="px-4 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white self-start"
+                        class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white self-start touch-manipulation"
                         on:click=move |_| ctx.navigate(AppPage::BuyerBlog)
                     >
                         {move || texts(ctx.lang.get()).bh_tips_card_cta}
@@ -593,7 +621,7 @@ pub fn BuyerHomeView() -> impl IntoView {
             </section>
 
             <section
-                class="rounded-2xl p-6 sm:p-7 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-5"
+                class="rounded-2xl p-5 sm:p-7 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-5"
                 style="background: linear-gradient(135deg, #5A1920 0%, #7D2B33 100%);"
             >
                 <div class="flex items-start gap-4">
@@ -614,7 +642,7 @@ pub fn BuyerHomeView() -> impl IntoView {
 
                 <button
                     type="button"
-                    class="px-5 py-2.5 rounded-xl bg-[#FAF8F7] text-[#5A1920] text-xs font-bold shrink-0"
+                    class="min-h-[44px] w-full md:w-auto px-5 py-2.5 rounded-xl bg-[#FAF8F7] text-[#5A1920] text-xs font-bold shrink-0 touch-manipulation"
                     on:click=move |_| ctx.select_role(UserRole::Seller)
                 >
                     {move || texts(ctx.lang.get()).bh_pro_cta}

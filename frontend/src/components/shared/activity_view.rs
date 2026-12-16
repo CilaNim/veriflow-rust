@@ -103,7 +103,7 @@ pub fn ActivityView() -> impl IntoView {
     };
 
     view! {
-        <div class="space-y-6">
+        <div class="space-y-6 pb-24 md:pb-10">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 class="text-xl font-bold text-[#1D191A]">
@@ -114,11 +114,11 @@ pub fn ActivityView() -> impl IntoView {
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <button
                         type="button"
                         disabled=move || report.get().is_none()
-                        class="px-4 py-2 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-50 transition-colors"
+                        class="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#6B242B] hover:bg-[#561C22] text-xs font-semibold text-white disabled:opacity-50 transition-colors touch-manipulation"
                         on:click=on_download_csv
                     >
                         {move || texts(ctx.lang.get()).act_download_csv}
@@ -126,7 +126,7 @@ pub fn ActivityView() -> impl IntoView {
                     <button
                         type="button"
                         disabled=move || clearing.get()
-                        class="px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#B92D2D] disabled:opacity-50 transition-colors"
+                        class="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-medium text-[#B92D2D] disabled:opacity-50 transition-colors touch-manipulation"
                         on:click=on_clear
                     >
                         {move || {
@@ -235,7 +235,7 @@ pub fn ActivityView() -> impl IntoView {
                                             {rep.known_ips
                                                 .iter()
                                                 .map(|ip| view! {
-                                                    <span class="px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] font-mono tabular-nums text-xs text-[#1D191A]">
+                                                    <span class="px-2.5 py-1 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] font-mono tabular-nums text-xs text-[#1D191A] break-all">
                                                         {ip.clone()}
                                                     </span>
                                                 })
@@ -252,7 +252,45 @@ pub fn ActivityView() -> impl IntoView {
                                     {t.act_log_table}
                                 </h2>
                             </div>
-                            <div class="overflow-x-auto">
+                            <div class="md:hidden divide-y divide-[#EAE3E1]">
+                                {if rep.logs.is_empty() {
+                                    view! {
+                                        <div class="py-8 px-4 text-center text-xs text-[#6E6567]">
+                                            {t.act_empty}
+                                        </div>
+                                    }.into_view()
+                                } else {
+                                    rep.logs
+                                        .iter()
+                                        .map(|log| {
+                                            view! {
+                                                <div class="p-4 space-y-1.5 text-xs">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span class="font-medium text-[#1D191A]">
+                                                            {module_label(lang, &log.module)}
+                                                        </span>
+                                                        <span class="font-mono tabular-nums text-[11px] text-[#6E6567]">
+                                                            {format_short_time(&log.created_at)}
+                                                        </span>
+                                                    </div>
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <span class="font-mono text-[#6B242B] break-all">
+                                                            {log.action.clone()}
+                                                        </span>
+                                                        <span class="font-mono tabular-nums text-[11px] text-[#6E6567] break-all">
+                                                            {format!("{} ({})", log.ip_address, log.ip_country)}
+                                                        </span>
+                                                    </div>
+                                                    <div class="text-[#6E6567] break-words">
+                                                        {log.details.clone()}
+                                                    </div>
+                                                </div>
+                                            }
+                                        })
+                                        .collect_view()
+                                }}
+                            </div>
+                            <div class="hidden md:block overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
                                         <tr class="bg-[#FAF8F7] border-b border-[#EAE3E1] text-[11px] font-semibold text-[#6E6567] uppercase tracking-wider">

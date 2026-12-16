@@ -109,11 +109,11 @@ pub fn BuyerResultView() -> impl IntoView {
     };
 
     view! {
-        <div class="max-w-6xl mx-auto space-y-6">
+        <div class="max-w-6xl mx-auto space-y-6 pb-24 md:pb-10">
             <div class="flex items-center justify-between gap-3">
                 <button
                     type="button"
-                    class="px-3.5 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A]"
+                    class="min-h-[44px] px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
                     on:click=move |_| ctx.navigate(AppPage::BuyerHome)
                 >
                     {move || texts(ctx.lang.get()).br_back}
@@ -284,11 +284,11 @@ pub fn BuyerResultView() -> impl IntoView {
                                 </div>
                                 <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
                                     <div class="text-[#6E6567]">{t.br_server_geo}</div>
-                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A]">{server_geo_str}</div>
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A] break-all">{server_geo_str}</div>
                                 </div>
                                 <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
                                     <div class="text-[#6E6567]">{t.br_registrar}</div>
-                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A] truncate">
+                                    <div class="mt-0.5 font-mono font-semibold text-[#1D191A] break-words">
                                         {site.rdap_registrar.clone().unwrap_or_else(|| t.br_unknown.to_string())}
                                     </div>
                                 </div>
@@ -298,12 +298,12 @@ pub fn BuyerResultView() -> impl IntoView {
                                 </div>
                                 <div class="p-3 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7]">
                                     <div class="text-[#6E6567]">{t.br_contacts_legal}</div>
-                                    <div class="mt-0.5 font-medium text-[#1D191A] truncate">{contacts_str}</div>
+                                    <div class="mt-0.5 font-medium text-[#1D191A] break-all">{contacts_str}</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 space-y-3">
                                 <div class="flex items-center justify-between gap-2">
                                     <h2 class="text-sm font-bold text-[#1D191A]">{t.br_buyer_risks_title}</h2>
@@ -325,15 +325,15 @@ pub fn BuyerResultView() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-6 space-y-5">
-                            <div class="flex flex-wrap gap-2 border-b border-[#EAE3E1] pb-3">
+                        <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 sm:p-6 space-y-5">
+                            <div class="flex overflow-x-auto whitespace-nowrap gap-2 border-b border-[#EAE3E1] pb-3">
                                 <button
                                     type="button"
                                     class=move || {
                                         if active_tab.get() == "overview" {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#6B242B] text-white"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#6B242B] text-white touch-manipulation"
                                         } else {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567]"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567] touch-manipulation"
                                         }
                                     }
                                     on:click=move |_| active_tab.set("overview".to_string())
@@ -344,9 +344,9 @@ pub fn BuyerResultView() -> impl IntoView {
                                     type="button"
                                     class=move || {
                                         if active_tab.get() == "details" {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#6B242B] text-white"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#6B242B] text-white touch-manipulation"
                                         } else {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567]"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567] touch-manipulation"
                                         }
                                     }
                                     on:click=move |_| active_tab.set("details".to_string())
@@ -357,9 +357,9 @@ pub fn BuyerResultView() -> impl IntoView {
                                     type="button"
                                     class=move || {
                                         if active_tab.get() == "recs" {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#6B242B] text-white"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#6B242B] text-white touch-manipulation"
                                         } else {
-                                            "px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567]"
+                                            "min-h-[44px] shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#FAF8F7] border border-[#EAE3E1] text-[#6E6567] touch-manipulation"
                                         }
                                     }
                                     on:click=move |_| active_tab.set("recs".to_string())
@@ -421,11 +421,11 @@ pub fn BuyerResultView() -> impl IntoView {
                                 })
                             }}
 
-                            <div class="pt-4 border-t border-[#EAE3E1] flex flex-wrap items-center gap-3">
+                            <div class="pt-4 border-t border-[#EAE3E1] grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
                                 <button
                                     type="button"
                                     disabled=move || saving_feedback.get()
-                                    class="px-4 py-2 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs font-semibold text-[#B92D2D] hover:opacity-90 disabled:opacity-60"
+                                    class="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FBECEB] border border-[#F2C4C2] text-xs font-semibold text-[#B92D2D] hover:opacity-90 disabled:opacity-60 touch-manipulation"
                                     on:click=move |_| send_feedback("REPORT_SCAM")
                                 >
                                     {t.br_report_scam}
@@ -433,7 +433,7 @@ pub fn BuyerResultView() -> impl IntoView {
                                 <button
                                     type="button"
                                     disabled=move || saving_feedback.get()
-                                    class="px-4 py-2 rounded-xl bg-[#EDF7F0] border border-[#C6E6CF] text-xs font-semibold text-[#216E39] hover:opacity-90 disabled:opacity-60"
+                                    class="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#EDF7F0] border border-[#C6E6CF] text-xs font-semibold text-[#216E39] hover:opacity-90 disabled:opacity-60 touch-manipulation"
                                     on:click=move |_| send_feedback("CONFIRM_SAFE")
                                 >
                                     {t.br_confirm_trust}

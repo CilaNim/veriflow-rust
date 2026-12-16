@@ -56,7 +56,7 @@ pub fn SecurityView() -> impl IntoView {
     };
 
     view! {
-        <div class="max-w-4xl mx-auto space-y-6">
+        <div class="max-w-4xl mx-auto space-y-6 pb-24 md:pb-10">
             <div>
                 <h1 class="text-xl font-bold text-[#1D191A]">
                     {move || texts(ctx.lang.get()).sec_title}
@@ -74,19 +74,19 @@ pub fn SecurityView() -> impl IntoView {
                 })
             }}
 
-            <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 flex items-center justify-between gap-4">
-                <div>
+            <div class="bg-white border border-[#EAE3E1] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="min-w-0">
                     <div class="text-xs font-medium text-[#6E6567]">
                         {move || texts(ctx.lang.get()).sec_current_ip_label}
                     </div>
-                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A]">
+                    <div class="mt-1 font-mono tabular-nums text-base font-bold text-[#1D191A] break-all">
                         {move || {
                             let info = ctx.current_ip.get();
                             format!("{} · {}", info.ip, info.country_code)
                         }}
                     </div>
                 </div>
-                <span class="px-3 py-1 rounded-full bg-[#EDF7F0] border border-[#C6E6CF] text-xs font-semibold text-[#216E39]">
+                <span class="self-start sm:self-auto px-3 py-1 rounded-full bg-[#EDF7F0] border border-[#C6E6CF] text-xs font-semibold text-[#216E39] shrink-0">
                     "IP Guard Active"
                 </span>
             </div>
@@ -124,13 +124,13 @@ pub fn SecurityView() -> impl IntoView {
                                     let ip_for_revoke = ip.clone();
                                     let ip_for_busy = ip.clone();
                                     view! {
-                                        <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] flex items-center justify-between gap-3">
-                                            <div class="flex items-center gap-2.5">
-                                                <span class="font-mono tabular-nums text-sm font-medium text-[#1D191A]">
+                                        <div class="p-3.5 rounded-xl border border-[#EAE3E1] bg-[#FAF8F7] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                                <span class="font-mono tabular-nums text-sm font-medium text-[#1D191A] break-all">
                                                     {ip}
                                                 </span>
                                                 {is_current.then(|| view! {
-                                                    <span class="px-2 py-0.5 rounded-full bg-[#EDF7F0] border border-[#C6E6CF] text-[10px] font-semibold text-[#216E39]">
+                                                    <span class="px-2 py-0.5 rounded-full bg-[#EDF7F0] border border-[#C6E6CF] text-[10px] font-semibold text-[#216E39] shrink-0">
                                                         "Current"
                                                     </span>
                                                 })}
@@ -139,7 +139,7 @@ pub fn SecurityView() -> impl IntoView {
                                             <button
                                                 type="button"
                                                 disabled=move || !can_revoke || busy_ip.get().as_deref() == Some(ip_for_busy.as_str())
-                                                class="px-3 py-1.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FBECEB] text-xs font-medium text-[#B92D2D] disabled:opacity-40 disabled:cursor-not-allowed"
+                                                class="min-h-[44px] px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FBECEB] text-xs font-medium text-[#B92D2D] disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation shrink-0"
                                                 on:click=move |_| on_revoke(ip_for_revoke.clone())
                                             >
                                                 {t.sec_revoke_btn}
@@ -169,14 +169,14 @@ pub fn SecurityView() -> impl IntoView {
                     </p>
                 </div>
 
-                <div class="flex flex-wrap gap-3">
+                <div class="flex flex-col sm:flex-row flex-wrap gap-3">
                     <button
                         type="button"
                         class=move || {
                             if ctx.role_selected.get() == Some(UserRole::Buyer) {
-                                "px-4 py-2 rounded-xl bg-[#6B242B] text-white text-xs font-semibold"
+                                "min-h-[44px] px-4 py-2.5 rounded-xl bg-[#6B242B] text-white text-xs font-semibold touch-manipulation"
                             } else {
-                                "px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A]"
+                                "min-h-[44px] px-4 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
                             }
                         }
                         on:click=move |_| ctx.select_role(UserRole::Buyer)
@@ -188,9 +188,9 @@ pub fn SecurityView() -> impl IntoView {
                         type="button"
                         class=move || {
                             if ctx.role_selected.get() == Some(UserRole::Seller) {
-                                "px-4 py-2 rounded-xl bg-[#6B242B] text-white text-xs font-semibold"
+                                "min-h-[44px] px-4 py-2.5 rounded-xl bg-[#6B242B] text-white text-xs font-semibold touch-manipulation"
                             } else {
-                                "px-4 py-2 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A]"
+                                "min-h-[44px] px-4 py-2.5 rounded-xl border border-[#EAE3E1] bg-white hover:bg-[#FAF8F7] text-xs font-semibold text-[#1D191A] touch-manipulation"
                             }
                         }
                         on:click=move |_| ctx.select_role(UserRole::Seller)
