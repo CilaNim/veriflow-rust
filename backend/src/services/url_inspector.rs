@@ -11,6 +11,7 @@ use url::Url;
 use crate::models::InspectedSiteData;
 use crate::services::ip_service;
 use crate::services::platform_adapters;
+use crate::services::reviews_analyzer::{analyze_reviews, ReviewSample};
 use crate::services::threat_intel::ThreatIntelCache;
 
 const HTTP_FETCH_TIMEOUT: Duration = Duration::from_secs(6);
@@ -40,6 +41,11 @@ pub struct ParsedHtmlFacts {
     pub detected_phones: Vec<String>,
     pub detected_emails: Vec<String>,
     pub extracted_signals: Vec<String>,
+    pub review_snippets: Vec<String>,
+    pub reviews_negative_hits: u32,
+    pub reviews_fake_burst_suspected: bool,
+    pub reviews_summary_ru: Option<String>,
+    pub reviews_summary_en: Option<String>,
 }
 
 pub fn normalize_and_classify_url(raw: &str) -> (String, String, String) {
@@ -275,6 +281,11 @@ pub async fn inspect_url_enriched(
             data.detected_phones = facts.detected_phones;
             data.detected_emails = facts.detected_emails;
             data.extracted_signals = facts.extracted_signals;
+            data.review_snippets = facts.review_snippets;
+            data.reviews_negative_hits = facts.reviews_negative_hits;
+            data.reviews_fake_burst_suspected = facts.reviews_fake_burst_suspected;
+            data.reviews_summary_ru = facts.reviews_summary_ru;
+            data.reviews_summary_en = facts.reviews_summary_en;
             platform_adapters::extract_next_data_facts(&html, &mut data);
         }
 
@@ -520,13 +531,23 @@ pub fn parse_html_metadata(html: &str, final_url: &str, platform: &str) -> Parse
         push_unique(&mut facts.extracted_signals, "open_graph_found");
     }
 
+    let mut jsonld_reviews: Vec<ReviewSample> = Vec::new();
     if let Ok(ld_sel) = Selector::parse("script[type='application/ld+json']") {
         for el in doc.select(&ld_sel) {
             let raw_json = el.text().collect::<String>();
             if let Ok(val) = serde_json::from_str::<Value>(raw_json.trim()) {
-                extract_json_ld(&val, &mut facts);
+                extract_json_ld(&val, &mut facts, &mut jsonld_reviews);
             }
         }
+    }
+    if !jsonld_reviews.is_empty() {
+        let analysis = analyze_reviews(&jsonld_reviews);
+        facts.review_snippets = analysis.snippets;
+        facts.reviews_negative_hits = analysis.negative_hits;
+        facts.reviews_fake_burst_suspected = analysis.fake_burst_suspected;
+        facts.reviews_summary_ru = Some(analysis.summary_ru);
+        facts.reviews_summary_en = Some(analysis.summary_en);
+        push_unique(&mut facts.extracted_signals, "jsonld_reviews_parsed");
     }
 
     if facts.detected_price.is_some() || facts.detected_rating.is_some() {
@@ -712,16 +733,16 @@ fn resolve_asset_url(base_url: &str, raw: &str) -> String {
     trimmed.to_string()
 }
 
-fn extract_json_ld(val: &Value, facts: &mut ParsedHtmlFacts) {
+fn extract_json_ld(val: &Value, facts: &mut ParsedHtmlFacts, reviews: &mut Vec<ReviewSample>) {
     match val {
         Value::Array(arr) => {
             for item in arr {
-                extract_json_ld(item, facts);
+                extract_json_ld(item, facts, reviews);
             }
         }
         Value::Object(map) => {
             if let Some(graph) = map.get("@graph") {
-                extract_json_ld(graph, facts);
+                extract_json_ld(graph, facts, reviews);
             }
 
             if facts.detected_price.is_none() {
@@ -743,7 +764,14 @@ fn extract_json_ld(val: &Value, facts: &mut ParsedHtmlFacts) {
             }
 
             if let Some(offers) = map.get("offers") {
-                extract_json_ld(offers, facts);
+                extract_json_ld(offers, facts, reviews);
+            }
+
+            if let Some(rev_val) = map.get("review") {
+                collect_jsonld_reviews(rev_val, reviews);
+            }
+            if map.get("@type").and_then(|v| v.as_str()) == Some("Review") {
+                collect_jsonld_reviews(val, reviews);
             }
 
             if let Some(agg) = map.get("aggregateRating").and_then(|v| v.as_object()) {
@@ -780,6 +808,45 @@ fn extract_json_ld(val: &Value, facts: &mut ParsedHtmlFacts) {
                 {
                     facts.detected_reviews = Some(rc.min(u32::MAX as u64) as u32);
                 }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_jsonld_reviews(val: &Value, out: &mut Vec<ReviewSample>) {
+    if out.len() >= 25 {
+        return;
+    }
+    match val {
+        Value::Array(arr) => {
+            for item in arr {
+                collect_jsonld_reviews(item, out);
+            }
+        }
+        Value::Object(map) => {
+            let text = map
+                .get("reviewBody")
+                .or_else(|| map.get("description"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let rating = map
+                .get("reviewRating")
+                .and_then(|v| v.as_object())
+                .and_then(|rr| rr.get("ratingValue"))
+                .and_then(value_to_f64);
+            let date_day = map
+                .get("datePublished")
+                .and_then(|v| v.as_str())
+                .map(|s| s.chars().take(10).collect::<String>());
+            if !text.is_empty() || rating.is_some() {
+                out.push(ReviewSample {
+                    text,
+                    rating,
+                    date_day,
+                });
             }
         }
         _ => {}

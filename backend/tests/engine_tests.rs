@@ -14,6 +14,7 @@ use veriflow_backend::models::{AnalyzeBuyerCheckRequest, InspectedSiteData, User
 use veriflow_backend::services::ai_evidence::{
     analyze_evidence_heuristics, gemini_endpoint_for_key,
 };
+use veriflow_backend::services::reviews_analyzer::{analyze_reviews, ReviewSample};
 use veriflow_backend::services::platform_adapters::{
     extract_wb_nm_id, parse_telegram_channel_html, wb_basket_host,
 };
@@ -645,4 +646,35 @@ fn gemini_endpoint_routes_vertex_express_and_ai_studio() {
         studio_ep,
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"
     );
+}
+
+#[test]
+fn reviews_analyzer_detects_scam_mentions_and_fake_burst() {
+    let scam_samples = vec![
+        ReviewSample {
+            text: "Мошенники, прислали пустую коробку и деньги не вернули!".to_string(),
+            rating: Some(1.0),
+            date_day: Some("2026-10-10".to_string()),
+        },
+        ReviewSample {
+            text: "Явная подделка, фейк!".to_string(),
+            rating: Some(1.0),
+            date_day: Some("2026-10-11".to_string()),
+        },
+    ];
+    let scam_res = analyze_reviews(&scam_samples);
+    assert_eq!(scam_res.negative_hits, 2);
+    assert!(!scam_res.fake_burst_suspected);
+    assert_eq!(scam_res.snippets.len(), 2);
+
+    let burst_samples: Vec<ReviewSample> = (0..6)
+        .map(|_| ReviewSample {
+            text: "Супер, всё круто!".to_string(),
+            rating: Some(5.0),
+            date_day: Some("2026-10-15".to_string()),
+        })
+        .collect();
+    let burst_res = analyze_reviews(&burst_samples);
+    assert_eq!(burst_res.negative_hits, 0);
+    assert!(burst_res.fake_burst_suspected);
 }

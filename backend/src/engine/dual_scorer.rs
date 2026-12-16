@@ -309,6 +309,46 @@ pub fn score_dual_url_check(
         }
     }
 
+    if inspected.reviews_negative_hits >= 2 {
+        let impact = (16.0 + (inspected.reviews_negative_hits as f64) * 4.0).min(36.0);
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "NEGATIVE_REVIEWS_SCAM_SIGNALS".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "Жалобы на подделку/обман в отзывах".to_string(),
+            title_en: "Scam / Counterfeit Mentions in Reviews".to_string(),
+            description_ru: inspected.reviews_summary_ru.clone().unwrap_or_else(|| {
+                format!(
+                    "В текстах отзывов найдено {} упоминаний обмана или подделки.",
+                    inspected.reviews_negative_hits
+                )
+            }),
+            description_en: inspected.reviews_summary_en.clone().unwrap_or_else(|| {
+                format!(
+                    "Detected {} scam or counterfeit mentions across analyzed reviews.",
+                    inspected.reviews_negative_hits
+                )
+            }),
+        });
+    }
+
+    if inspected.reviews_fake_burst_suspected {
+        let impact = 18.0;
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "FAKE_REVIEWS_BURST".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "Подозрение на накрутку отзывов".to_string(),
+            title_en: "Suspected Fake-Review Burst".to_string(),
+            description_ru: "Большинство 5★ отзывов короткие и оставлены пачкой в один день."
+                .to_string(),
+            description_en: "Most 5★ reviews are short and posted in a single-day burst."
+                .to_string(),
+        });
+    }
+
     // Add real HTTP / SSL / RDAP / Legal entity site-inspection risks for Buyer
     if !inspected.is_https {
         let impact = 18.0;

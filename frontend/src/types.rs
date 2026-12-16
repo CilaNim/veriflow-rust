@@ -181,6 +181,16 @@ pub struct InspectedSiteData {
     pub ai_red_flags: Vec<String>,
     #[serde(default)]
     pub detected_market_price: Option<f64>,
+    #[serde(default)]
+    pub review_snippets: Vec<String>,
+    #[serde(default)]
+    pub reviews_negative_hits: u32,
+    #[serde(default)]
+    pub reviews_fake_burst_suspected: bool,
+    #[serde(default)]
+    pub reviews_summary_ru: Option<String>,
+    #[serde(default)]
+    pub reviews_summary_en: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

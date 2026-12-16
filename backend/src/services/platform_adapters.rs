@@ -7,6 +7,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::models::InspectedSiteData;
+use crate::services::reviews_analyzer::{analyze_reviews, ReviewSample};
 
 const ADAPTER_TIMEOUT: Duration = Duration::from_secs(5);
 const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
@@ -104,9 +105,11 @@ pub async fn inspect_wildberries(
     );
 
     let mut any_ok = false;
+    let mut imt_id: Option<u64> = None;
 
     if let Some(card) = card_res {
         any_ok = true;
+        imt_id = card.get("imt_id").and_then(|v| v.as_u64());
         if let Some(name) = card.get("imt_name").and_then(|v| v.as_str()) {
             let clean = name.trim();
             if !clean.is_empty() {
@@ -213,6 +216,57 @@ pub async fn inspect_wildberries(
             if now_ts >= first_dt {
                 let days = ((now_ts - first_dt) / 86_400).max(0) as i32;
                 data.domain_age_days = Some(days);
+            }
+        }
+    }
+
+    if let Some(root_id) = imt_id {
+        let fb_url = format!("https://feedbacks2.wb.ru/feedbacks/v1/{root_id}");
+        if let Some(fb_json) = fetch_json(http, &fb_url).await {
+            if let Some(val) = fb_json.get("valuation") {
+                let parsed_rating = val
+                    .as_f64()
+                    .or_else(|| val.as_str().and_then(|s| s.trim().replace(',', ".").parse::<f64>().ok()));
+                if let Some(r) = parsed_rating {
+                    if (0.0..=5.0).contains(&r) {
+                        data.detected_rating = Some(r);
+                    }
+                }
+            }
+            if let Some(cnt) = fb_json.get("feedbackCount").and_then(|v| v.as_u64()) {
+                data.detected_reviews = Some(cnt.min(u32::MAX as u64) as u32);
+            }
+            if let Some(items) = fb_json.get("feedbacks").and_then(|v| v.as_array()) {
+                let mut samples = Vec::new();
+                for item in items.iter().take(25) {
+                    let text = item
+                        .get("text")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    let rating = item.get("productValuation").and_then(|v| v.as_f64());
+                    let date_day = item
+                        .get("createdDate")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.chars().take(10).collect::<String>());
+                    if !text.is_empty() || rating.is_some() {
+                        samples.push(ReviewSample {
+                            text,
+                            rating,
+                            date_day,
+                        });
+                    }
+                }
+                if !samples.is_empty() {
+                    let analysis = analyze_reviews(&samples);
+                    data.review_snippets = analysis.snippets;
+                    data.reviews_negative_hits = analysis.negative_hits;
+                    data.reviews_fake_burst_suspected = analysis.fake_burst_suspected;
+                    data.reviews_summary_ru = Some(analysis.summary_ru);
+                    data.reviews_summary_en = Some(analysis.summary_en);
+                    push_unique_signal(&mut data.extracted_signals, "wb_reviews_parsed");
+                }
             }
         }
     }

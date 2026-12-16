@@ -684,6 +684,11 @@
           ai_summary_ru: s.ai_summary_ru || null,
           ai_summary_en: s.ai_summary_en || null,
           ai_red_flags: s.ai_red_flags || [],
+          review_snippets: s.review_snippets || [],
+          reviews_negative_hits: s.reviews_negative_hits || 0,
+          reviews_fake_burst_suspected: Boolean(s.reviews_fake_burst_suspected),
+          reviews_summary_ru: s.reviews_summary_ru || null,
+          reviews_summary_en: s.reviews_summary_en || null,
         },
         complaints: rec.community_complaints || 0,
         mlScore: rec.ml_score || 0,
@@ -857,6 +862,28 @@
       aiCard.classList.add("is-hidden");
     }
 
+    const revCard = document.getElementById("br-reviews-card");
+    const revSummary = lang === "ru" ? ins.reviews_summary_ru : ins.reviews_summary_en;
+    if (revSummary || (ins.review_snippets && ins.review_snippets.length > 0)) {
+      revCard.classList.remove("is-hidden");
+      const revBadge = document.getElementById("br-reviews-badge");
+      if (ins.reviews_negative_hits > 0 || ins.reviews_fake_burst_suspected) {
+        revBadge.textContent = lang === "ru" ? `Риски: ${ins.reviews_negative_hits}` : `Flags: ${ins.reviews_negative_hits}`;
+        revBadge.className = "mini-tag mini-tag-danger mono";
+      } else {
+        revBadge.textContent = lang === "ru" ? "Чисто" : "Clean";
+        revBadge.className = "mini-tag mini-tag-safe mono";
+      }
+      document.getElementById("br-reviews-summary").textContent = revSummary || "";
+      const revList = document.getElementById("br-reviews-snippets");
+      clearNode(revList);
+      for (const sn of ins.review_snippets || []) {
+        revList.appendChild(el("li", "", sn));
+      }
+    } else {
+      revCard.classList.add("is-hidden");
+    }
+
     document.getElementById("br-buyer-score-pill").textContent = `${rep.buyerRiskScore.toFixed(1)} / 100`;
     document.getElementById("br-seller-score-pill").textContent = `${rep.sellerRiskScore.toFixed(1)} / 100`;
 
@@ -968,6 +995,7 @@
       brLimitedDesc: "Instagram, TikTok и закрытые профили блокируют серверные запросы. Загрузите скриншот аккаунта или вставьте текст переписки с продавцом — VeriFlow проверит накрутку, давление, P2P-переводы и фишинг.",
       brRecheckBtn: "Проверить скриншот / переписку →",
       brAiTitle: "AI-разбор скриншота и переписки",
+      brReviewsTitle: "Анализ реальных отзывов",
       sellerLoginBtn: "Войти / Облако",
       sellerLogoutBtn: "Выйти",
       srSaveBtn: "Сохранить правила в облако",
@@ -1168,6 +1196,7 @@
       brLimitedDesc: "Instagram, TikTok, and closed profiles block automated scraping. Upload an account screenshot or paste chat text — VeriFlow checks engagement, pressure, P2P traps, and phishing.",
       brRecheckBtn: "Verify Screenshot / Chat →",
       brAiTitle: "AI Screenshot & Chat Analysis",
+      brReviewsTitle: "Parsed Reviews Analysis",
       sellerLoginBtn: "Sign In / Cloud",
       sellerLogoutBtn: "Log Out",
       srSaveBtn: "Save Rules to Cloud",
