@@ -711,12 +711,88 @@
     };
   }
 
+  const RENDER_PUBLIC_INSPECT_URL = "https://veriflow-backend-rukq.onrender.com/api/v1/public/inspect";
+
+  async function tryBackendPublicInspect(rawTarget, overrides) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const payload = { target_input: rawTarget };
+      if (overrides) {
+        if (overrides.sellerPrice > 0) payload.seller_price = overrides.sellerPrice;
+        if (overrides.marketPrice > 0) payload.market_price = overrides.marketPrice;
+        if (overrides.age !== null && overrides.age !== undefined) payload.account_age_days = overrides.age;
+        if (overrides.email) payload.contact_email = overrides.email;
+        payload.requires_full_prepayment = Boolean(overrides.prepay);
+        payload.refuses_pickup = Boolean(overrides.noPickup);
+        payload.uses_personal_card_transfer = Boolean(overrides.personalCard);
+      }
+      const res = await fetch(RENDER_PUBLIC_INSPECT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const rec = await res.json();
+      const s = rec.extracted_summary || {};
+      return {
+        id: rec.id || ("chk_" + Date.now()),
+        targetInput: rec.target_input || rawTarget,
+        normalized: rec.normalized_seller || s.registrable_domain || rawTarget,
+        platform: rec.platform || s.platform || "website",
+        inspected: {
+          normalized_url: s.normalized_url || rawTarget,
+          registrable_domain: s.registrable_domain || "",
+          hostname: s.registrable_domain || rawTarget,
+          platform: s.platform || rec.platform || "website",
+          fetch_status: s.fetch_status || "OK",
+          is_https: Boolean(s.is_https),
+          tld: (s.registrable_domain || "").split(".").pop() || "",
+          server_ip: s.server_ip || null,
+          server_country: s.server_country || null,
+          domain_age_days: s.domain_age_days !== undefined ? s.domain_age_days : null,
+          rdap_registrar: s.rdap_registrar || null,
+        },
+        complaints: rec.community_complaints || 0,
+        mlScore: rec.ml_score || 0,
+        ruleScore: rec.rule_score || 0,
+        buyerRiskScore: rec.buyer_risk_score || 0,
+        sellerRiskScore: rec.seller_risk_score || 0,
+        riskScore: rec.risk_score || 0,
+        trustScore: rec.trust_score !== undefined ? rec.trust_score : 50,
+        verdict: rec.verdict || "CAUTION",
+        buyerRisks: (rec.buyer_risks || []).map((r) => ({
+          source: r.source, impact: r.impact,
+          titleRu: r.title_ru, titleEn: r.title_en,
+          descRu: r.description_ru, descEn: r.description_en,
+        })),
+        sellerRisks: (rec.seller_risks || []).map((r) => ({
+          source: r.source, impact: r.impact,
+          titleRu: r.title_ru, titleEn: r.title_en,
+          descRu: r.description_ru, descEn: r.description_en,
+        })),
+        reasons: (rec.reasons || []).map((r) => ({
+          source: r.source, impact: r.impact,
+          titleRu: r.title_ru, titleEn: r.title_en,
+          descRu: r.description_ru, descEn: r.description_en,
+        })),
+        latencyMs: rec.latency_ms || 1.0,
+        createdAt: (rec.created_at || new Date().toISOString()).slice(0, 19).replace("T", " "),
+      };
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function runLiveBuyerCheck(saveToHistory) {
     const btn = document.getElementById("bc-submit-btn");
     const rawTarget = document.getElementById("bc-target").value.trim() || "shop.bags.kg";
     const lang = state.lang;
     btn.disabled = true;
-    btn.textContent = lang === "ru" ? "Анализ DNS/RDAP..." : "Inspecting...";
+    btn.textContent = lang === "ru" ? "Анализ Rust API..." : "Inspecting...";
 
     let overrides = state.activePresetOverrides;
     if (!overrides && state.manualDetailsEdited) {
@@ -734,9 +810,12 @@
       };
     }
 
-    const inspected = await inspectUrlLiveInBrowser(rawTarget);
-    const complaints = Number(state.complaints[inspected.hostname] || 0);
-    const report = scoreDualUrlInBrowser(inspected, overrides, complaints);
+    let report = await tryBackendPublicInspect(rawTarget, overrides);
+    if (!report) {
+      const inspected = await inspectUrlLiveInBrowser(rawTarget);
+      const complaints = Number(state.complaints[inspected.hostname] || 0);
+      report = scoreDualUrlInBrowser(inspected, overrides, complaints);
+    }
 
     btn.disabled = false;
     btn.textContent = UI_TEXT[state.lang].bhCheckBtn;
