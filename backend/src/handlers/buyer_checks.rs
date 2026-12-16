@@ -1,6 +1,8 @@
+use std::net::SocketAddr;
+
 use axum::{
-    extract::{Path, Query, State},
-    http::{header, StatusCode},
+    extract::{ConnectInfo, Extension, Path, Query, State},
+    http::{header, HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
 };
@@ -16,11 +18,17 @@ use crate::{
         auth::AuthUser,
         firestore::{Filter, StructuredQuery},
     },
-    ml::features::{compute_discount_percent, normalize_seller_target},
+    ml::features::compute_discount_percent,
     models::{
         AnalyzeBuyerCheckRequest, BuyerCheckRecord, BuyerFeedbackRequest, BuyerStatsResponse,
+        InspectedSiteData, PublicReportRequest, PublicReportResponse,
     },
-    services::url_inspector,
+    services::{
+        ai_evidence,
+        community_store::canonical_seller_key,
+        ip_service::resolve_client_ip,
+        url_inspector,
+    },
     AppState,
 };
 
@@ -30,9 +38,48 @@ pub struct ListBuyerChecksQuery {
     pub search: Option<String>,
 }
 
+async fn enrich_with_ai_evidence(
+    state: &AppState,
+    inspected: &mut InspectedSiteData,
+    req: &mut AnalyzeBuyerCheckRequest,
+) {
+    let Some(ai_res) = ai_evidence::analyze_evidence(
+        &state.http,
+        &state.config,
+        &inspected.normalized_url,
+        &inspected.platform,
+        req.evidence_text.as_deref(),
+        req.screenshot_base64.as_deref(),
+        req.screenshot_mime.as_deref(),
+    )
+    .await
+    else {
+        return;
+    };
+
+    inspected.ai_analysis_used = true;
+    inspected.ai_risk_score = Some(ai_res.risk_score);
+    inspected.ai_summary_ru = Some(ai_res.summary_ru);
+    inspected.ai_summary_en = Some(ai_res.summary_en);
+    inspected.ai_red_flags = ai_res.red_flags;
+
+    if ai_res.detected_prepayment {
+        inspected.has_prepayment_signals = true;
+        if req.requires_full_prepayment.is_none() {
+            req.requires_full_prepayment = Some(true);
+        }
+    }
+    if ai_res.detected_personal_card && req.uses_personal_card_transfer.is_none() {
+        req.uses_personal_card_transfer = Some(true);
+    }
+    if ai_res.detected_refuses_pickup && req.refuses_pickup.is_none() {
+        req.refuses_pickup = Some(true);
+    }
+}
+
 pub async fn public_inspect(
     State(state): State<AppState>,
-    Json(req): Json<AnalyzeBuyerCheckRequest>,
+    Json(mut req): Json<AnalyzeBuyerCheckRequest>,
 ) -> Result<Json<BuyerCheckRecord>, AppError> {
     if req.target_input.trim().is_empty() {
         return Err(AppError::BadRequest(
@@ -40,20 +87,29 @@ pub async fn public_inspect(
         ));
     }
 
-    let inspected = url_inspector::inspect_url(&state.http, &req.target_input).await;
-    let normalized_from_url = normalize_seller_target(&inspected.normalized_url);
-    let normalized = if normalized_from_url.is_empty() {
-        normalize_seller_target(&req.target_input)
-    } else {
-        normalized_from_url
-    };
+    let mut inspected =
+        url_inspector::inspect_url_enriched(&state.http, &req.target_input, Some(&state.threat_intel))
+            .await;
 
-    let scored = score_dual_url_check(&state.buyer_model, &inspected, &req, 0);
+    enrich_with_ai_evidence(&state, &mut inspected, &mut req).await;
+
+    let normalized = canonical_seller_key(
+        &inspected.platform,
+        inspected.seller_id.as_deref(),
+        &inspected.normalized_url,
+        &inspected.registrable_domain,
+    );
+
+    let community_complaints = state.community_store.get_complaints(&normalized).await;
+    let scored = score_dual_url_check(&state.buyer_model, &inspected, &req, community_complaints);
 
     let seller_price = req.seller_price.or(inspected.detected_price).unwrap_or(0.0);
-    let market_price = req.market_price.unwrap_or(0.0);
+    let market_price = req
+        .market_price
+        .or(inspected.detected_market_price)
+        .unwrap_or(0.0);
     let discount_percent = if seller_price > 0.0 && market_price > 0.0 {
-        compute_discount_percent(seller_price, market_price)
+        (compute_discount_percent(seller_price, market_price) * 10.0).round() / 10.0
     } else {
         0.0
     };
@@ -87,7 +143,7 @@ pub async fn public_inspect(
         uses_personal_card_transfer: req.uses_personal_card_transfer.unwrap_or(false),
         stock_photos_suspected: req.stock_photos_suspected.unwrap_or(false),
         contact_email: req.contact_email.unwrap_or_default(),
-        community_complaints: 0,
+        community_complaints,
         ml_score: scored.ml_score,
         rule_score: scored.rule_score,
         risk_score: scored.risk_score,
@@ -109,10 +165,58 @@ pub async fn public_inspect(
     Ok(Json(record))
 }
 
+pub async fn public_report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    peer_addr: Option<Extension<ConnectInfo<SocketAddr>>>,
+    Json(req): Json<PublicReportRequest>,
+) -> Result<Json<PublicReportResponse>, AppError> {
+    let feedback = req.feedback.trim().to_uppercase();
+    if !matches!(feedback.as_str(), "REPORT_SCAM" | "CONFIRM_SAFE") {
+        return Err(AppError::BadRequest(
+            "feedback must be REPORT_SCAM or CONFIRM_SAFE".into(),
+        ));
+    }
+
+    let seller_key = req
+        .normalized_seller
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+        .unwrap_or_else(|| {
+            let (norm_url, reg_dom, platform) =
+                url_inspector::normalize_and_classify_url(&req.target_input);
+            canonical_seller_key(&platform, None, &norm_url, &reg_dom)
+        });
+
+    if seller_key.is_empty() {
+        return Err(AppError::BadRequest(
+            "target_input or normalized_seller is required".into(),
+        ));
+    }
+
+    let addr = peer_addr.map(|Extension(ConnectInfo(a))| a);
+    let client_ip = resolve_client_ip(&headers, addr, &state.http, &state.ip_cache).await;
+
+    let (complaints, confirmations) = state
+        .community_store
+        .record_feedback(&seller_key, &client_ip.ip, &feedback)
+        .await
+        .map_err(AppError::BadRequest)?;
+
+    Ok(Json(PublicReportResponse {
+        normalized_seller: seller_key,
+        community_complaints: complaints,
+        confirmations,
+        status: feedback,
+    }))
+}
+
 pub async fn analyze(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(req): Json<AnalyzeBuyerCheckRequest>,
+    Json(mut req): Json<AnalyzeBuyerCheckRequest>,
 ) -> Result<Json<BuyerCheckRecord>, AppError> {
     if req.target_input.trim().is_empty() {
         return Err(AppError::BadRequest(
@@ -134,17 +238,23 @@ pub async fn analyze(
         }
     }
 
-    let inspected = url_inspector::inspect_url(&state.http, &req.target_input).await;
+    let mut inspected =
+        url_inspector::inspect_url_enriched(&state.http, &req.target_input, Some(&state.threat_intel))
+            .await;
 
-    let normalized_from_url = normalize_seller_target(&inspected.normalized_url);
-    let normalized_seller = if normalized_from_url.is_empty() {
-        normalize_seller_target(&req.target_input)
-    } else {
-        normalized_from_url
-    };
+    enrich_with_ai_evidence(&state, &mut inspected, &mut req).await;
 
-    let community_complaints =
+    let normalized_seller = canonical_seller_key(
+        &inspected.platform,
+        inspected.seller_id.as_deref(),
+        &inspected.normalized_url,
+        &inspected.registrable_domain,
+    );
+
+    let fs_complaints =
         count_community_complaints(&state, &auth.uid, &normalized_seller, &auth.id_token).await;
+    let shared_complaints = state.community_store.get_complaints(&normalized_seller).await;
+    let community_complaints = fs_complaints.max(shared_complaints);
 
     let scored =
         score_dual_url_check(&state.buyer_model, &inspected, &req, community_complaints);
@@ -158,7 +268,10 @@ pub async fn analyze(
         .unwrap_or_else(|| inspected.platform.clone());
 
     let seller_price = req.seller_price.or(inspected.detected_price).unwrap_or(0.0);
-    let market_price = req.market_price.unwrap_or(0.0);
+    let market_price = req
+        .market_price
+        .or(inspected.detected_market_price)
+        .unwrap_or(0.0);
     let currency = req
         .currency
         .as_deref()
@@ -353,11 +466,16 @@ pub async fn report_feedback(
         ));
     }
 
-    record.user_feedback = Some(feedback);
+    record.user_feedback = Some(feedback.clone());
     state
         .firestore
         .set_document("buyer_checks", &id, &record, &auth.id_token)
         .await?;
+
+    let _ = state
+        .community_store
+        .record_feedback(&record.normalized_seller, &auth.uid, &feedback)
+        .await;
 
     Ok(Json(record))
 }

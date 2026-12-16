@@ -55,6 +55,19 @@ pub fn score_dual_url_check(
         "wildberries" | "ozon" | "kaspi" | "aliexpress"
     );
 
+    let is_limited = matches!(
+        inspected.fetch_status.as_str(),
+        "LIMITED_BY_PLATFORM" | "RESTRICTED_BY_SITE"
+    ) || inspected.data_confidence == "LIMITED_BY_PLATFORM"
+        || (is_major_marketplace && inspected.fetch_status == "UNREACHABLE");
+
+    let has_verified_marketplace_facts = is_major_marketplace
+        && inspected.fetch_status == "OK"
+        && (inspected.has_legal_entity_signals
+            || inspected.detected_rating.is_some()
+            || inspected.detected_reviews.is_some()
+            || inspected.seller_id.is_some());
+
     let target_url = if !inspected.normalized_url.is_empty() {
         inspected.normalized_url.as_str()
     } else {
@@ -62,7 +75,7 @@ pub fn score_dual_url_check(
     };
 
     let seller_price = req.seller_price.or(inspected.detected_price);
-    let market_price = req.market_price;
+    let market_price = req.market_price.or(inspected.detected_market_price);
     let discount_percent = match (seller_price, market_price) {
         (Some(sp), Some(mp)) => compute_discount_percent(sp, mp),
         _ => 0.0,
@@ -72,10 +85,12 @@ pub fn score_dual_url_check(
         .account_age_days
         .or(inspected.domain_age_days)
         .unwrap_or_else(|| {
-            if is_major_marketplace {
+            if has_verified_marketplace_facts {
                 365
             } else if inspected.fetch_status == "UNREACHABLE" {
                 7
+            } else if is_limited {
+                30
             } else {
                 45
             }
@@ -87,12 +102,12 @@ pub fn score_dual_url_check(
         .unwrap_or_else(|| {
             if let Some(followers) = inspected.detected_followers {
                 ((followers / 60).max(1)).min(500) as u32
-            } else if is_major_marketplace {
-                85
+            } else if has_verified_marketplace_facts {
+                40
             } else if inspected.has_legal_entity_signals {
                 18
             } else {
-                2
+                0
             }
         });
 
@@ -100,8 +115,8 @@ pub fn score_dual_url_check(
         .rating
         .or(inspected.detected_rating)
         .unwrap_or_else(|| {
-            if is_major_marketplace {
-                4.7
+            if has_verified_marketplace_facts {
+                4.6
             } else if inspected.has_buyer_protection_signals && inspected.has_legal_entity_signals
             {
                 4.4
@@ -153,7 +168,10 @@ pub fn score_dual_url_check(
         || inspected.fetch_status == "UNREACHABLE"
         || stock_photos
         || has_disposable_contact
-        || missing_legal_contacts;
+        || missing_legal_contacts
+        || inspected.threat_feed_match
+        || inspected.platform_scam_flag
+        || !inspected.handle_risk_signals.is_empty();
 
     let features = BuyerFeatures {
         discount_percent,
@@ -190,9 +208,106 @@ pub fn score_dual_url_check(
         } else {
             Some(contact_email.to_string())
         },
+        evidence_text: req.evidence_text.clone(),
+        screenshot_base64: None,
+        screenshot_mime: None,
     };
 
     let (mut buyer_rule_score, mut buyer_risks) = evaluate_buyer_rules(&features, &resolved_req);
+
+    if inspected.threat_feed_match {
+        let impact = 60.0;
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "THREAT_FEED_PHISHING".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "URL найден в базе фишинга (OpenPhish)".to_string(),
+            title_en: "URL Listed in OpenPhish Threat Feed".to_string(),
+            description_ru: "Ссылка или домен присутствуют в активном фиде фишинговых и мошеннических сайтов."
+                .to_string(),
+            description_en: "URL or domain matches an active OpenPhish phishing intelligence feed."
+                .to_string(),
+        });
+    }
+
+    if inspected.platform_scam_flag {
+        let impact = 65.0;
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "PLATFORM_SCAM_BADGE".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "Официальная метка SCAM / FAKE на площадке".to_string(),
+            title_en: "Official Platform SCAM / FAKE Warning".to_string(),
+            description_ru: "Площадка Telegram пометила этот канал или профиль как мошеннический."
+                .to_string(),
+            description_en: "Platform officially flagged this channel or profile as SCAM/FAKE."
+                .to_string(),
+        });
+    }
+
+    if !inspected.handle_risk_signals.is_empty() {
+        let impact = (14.0 + ((inspected.handle_risk_signals.len() - 1) as f64) * 6.0).min(26.0);
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "SUSPICIOUS_HANDLE_PATTERN".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "Подозрительный никнейм / имитация бренда".to_string(),
+            title_en: "Suspicious Handle or Brand Impersonation".to_string(),
+            description_ru: format!(
+                "В @профиле выявлены маркеры однодневки или подделки ({}).",
+                inspected.handle_risk_signals.join(", ")
+            ),
+            description_en: format!(
+                "Seller handle exhibits throwaway or brand-impersonation signals ({}).",
+                inspected.handle_risk_signals.join(", ")
+            ),
+        });
+    }
+
+    if is_limited {
+        let impact = 18.0;
+        buyer_rule_score += impact;
+        buyer_risks.push(ReasonItem {
+            code: "LIMITED_PLATFORM_DATA".to_string(),
+            source: "RULE".to_string(),
+            impact,
+            title_ru: "Площадка скрыла данные продавца".to_string(),
+            title_en: "Platform Restricted Seller Inspection".to_string(),
+            description_ru: "Соцсеть или маркетплейс не отдаёт профиль ботам — без скриншота/переписки реальную надёжность подтвердить нельзя."
+                .to_string(),
+            description_en: "Platform blocks automated profile scraping — upload a screenshot or chat text for full AI verification."
+                .to_string(),
+        });
+    }
+
+    if inspected.ai_analysis_used {
+        let ai_score = inspected.ai_risk_score.unwrap_or(0.0).clamp(0.0, 100.0);
+        if ai_score >= 25.0 {
+            buyer_rule_score += (ai_score * 0.45).min(45.0);
+        }
+        if !inspected.ai_red_flags.is_empty() {
+            for (idx, flag) in inspected.ai_red_flags.iter().take(4).enumerate() {
+                buyer_risks.push(ReasonItem {
+                    code: format!("AI_EVIDENCE_FLAG_{}", idx + 1),
+                    source: "AI".to_string(),
+                    impact: (ai_score / (inspected.ai_red_flags.len().max(1) as f64)).clamp(10.0, 35.0),
+                    title_ru: flag.clone(),
+                    title_en: flag.clone(),
+                    description_ru: inspected
+                        .ai_summary_ru
+                        .clone()
+                        .unwrap_or_else(|| "Выявлено AI-анализом скриншота/переписки.".to_string()),
+                    description_en: inspected
+                        .ai_summary_en
+                        .clone()
+                        .unwrap_or_else(|| "Detected via AI screenshot/chat analysis.".to_string()),
+                });
+            }
+        }
+    }
 
     // Add real HTTP / SSL / RDAP / Legal entity site-inspection risks for Buyer
     if !inspected.is_https {
@@ -225,7 +340,7 @@ pub fn score_dual_url_check(
             description_en: "Target host failed to respond, matching disposable or suspended scam domains."
                 .to_string(),
         });
-    } else if inspected.fetch_status == "RESTRICTED_BY_SITE" {
+    } else if inspected.fetch_status == "RESTRICTED_BY_SITE" && !is_limited {
         let impact = 6.0;
         buyer_rule_score += impact;
         buyer_risks.push(ReasonItem {
@@ -257,7 +372,7 @@ pub fn score_dual_url_check(
         });
     }
 
-    if missing_legal_contacts && !is_major_marketplace {
+    if missing_legal_contacts && !has_verified_marketplace_facts && !is_limited {
         let impact = 16.0;
         buyer_rule_score += impact;
         buyer_risks.push(ReasonItem {
@@ -284,17 +399,26 @@ pub fn score_dual_url_check(
     buyer_risks.sort_by(|a, b| b.impact.partial_cmp(&a.impact).unwrap_or(Ordering::Equal));
 
     let raw_buyer_risk = (ml_pred.ml_score * 0.45 + buyer_rule_clamped * 0.55).clamp(0.0, 100.0);
-    let buyer_risk_score = if community_complaints >= 2 || buyer_rule_clamped >= 70.0 {
+    let mut buyer_risk_score = if community_complaints >= 2 || buyer_rule_clamped >= 70.0 {
         raw_buyer_risk.max(72.0).min(100.0)
     } else {
         raw_buyer_risk
     };
 
+    if inspected.threat_feed_match || inspected.platform_scam_flag {
+        buyer_risk_score = buyer_risk_score.max(88.0).min(100.0);
+    }
+    if let Some(ai_score) = inspected.ai_risk_score {
+        if inspected.ai_analysis_used && ai_score >= 65.0 {
+            buyer_risk_score = buyer_risk_score.max(ai_score).min(100.0);
+        }
+    }
+
     // Evaluate Seller / Acquirer / Marketplace Risks
     let (seller_rule_score, mut seller_risks) = evaluate_seller_side_risks(
         inspected,
         platform,
-        is_major_marketplace,
+        has_verified_marketplace_facts,
         uses_personal_card_transfer,
         has_suspicious_url,
         community_complaints,
@@ -307,11 +431,24 @@ pub fn score_dual_url_check(
         (seller_rule_score * 0.75 + ml_pred.ml_score * 0.25).clamp(0.0, 100.0);
 
     let raw_total_risk = (buyer_risk_score * 0.80 + seller_risk_score * 0.20).clamp(0.0, 100.0);
-    let risk_score = if community_complaints >= 2 || buyer_rule_clamped >= 70.0 {
+    let mut risk_score = if community_complaints >= 2 || buyer_rule_clamped >= 70.0 {
         raw_total_risk.max(72.0).min(100.0)
     } else {
         raw_total_risk
     };
+
+    if inspected.threat_feed_match || inspected.platform_scam_flag {
+        risk_score = risk_score.max(88.0).min(100.0);
+    }
+    if let Some(ai_score) = inspected.ai_risk_score {
+        if inspected.ai_analysis_used && ai_score >= 65.0 {
+            risk_score = risk_score.max(ai_score).min(100.0);
+        }
+    }
+    if is_limited && !inspected.ai_analysis_used && req.review_count.is_none() && req.rating.is_none() {
+        // Never display a false SAFE verdict when the platform hides seller profile data.
+        risk_score = risk_score.max(42.0);
+    }
 
     let trust_score = (100.0 - risk_score).round().clamp(0.0, 100.0) as u8;
     let verdict = if trust_score >= 70 {
@@ -492,6 +629,22 @@ fn build_dual_recommendations(
     let mut ru = Vec::new();
     let mut en = Vec::new();
 
+    if inspected.threat_feed_match {
+        ru.push("ОПАСНО: ссылка обнаружена в базе фишинговых сайтов OpenPhish — закройте страницу.".to_string());
+        en.push("DANGER: URL matched OpenPhish phishing intelligence feed — close this page immediately.".to_string());
+    }
+    if inspected.platform_scam_flag {
+        ru.push("Площадка официально пометила этот профиль как SCAM — откажитесь от любых переводов.".to_string());
+        en.push("Platform marked this channel with an official SCAM flag — do not send funds.".to_string());
+    }
+    if matches!(
+        inspected.fetch_status.as_str(),
+        "LIMITED_BY_PLATFORM" | "RESTRICTED_BY_SITE"
+    ) && !inspected.ai_analysis_used
+    {
+        ru.push("Площадка скрывает профиль от автопроверки — прикрепите скриншот профиля или текст переписки для AI-разбора.".to_string());
+        en.push("Platform restricts automated inspection — attach a profile screenshot or chat text for AI verification.".to_string());
+    }
     if features.community_complaints >= 1 {
         ru.push("Не переводите средства этому продавцу — в базе VeriFlow уже есть подтверждённые жалобы.".to_string());
         en.push("Do not send funds to this seller — VeriFlow already holds confirmed scam complaints.".to_string());

@@ -9,6 +9,9 @@ pub struct Config {
     pub cors_origins: Vec<String>,
     pub model_weights_path: String,
     pub buyer_model_weights_path: String,
+    pub gemini_api_key: Option<String>,
+    pub gemini_model: String,
+    pub community_store_path: String,
 }
 
 impl Config {
@@ -43,6 +46,20 @@ impl Config {
             .unwrap_or_else(|_| "model_weights.json".to_string());
         let buyer_model_weights_path = env::var("BUYER_MODEL_WEIGHTS_PATH")
             .unwrap_or_else(|_| "buyer_model_weights.json".to_string());
+        let gemini_api_key = env::var("GEMINI_API_KEY")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let gemini_model = env::var("GEMINI_MODEL")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "gemini-2.5-flash-lite".to_string());
+        let community_store_path = env::var("COMMUNITY_STORE_PATH")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "/tmp/veriflow_community.json".to_string());
 
         Ok(Self {
             server_host,
@@ -52,6 +69,9 @@ impl Config {
             cors_origins,
             model_weights_path,
             buyer_model_weights_path,
+            gemini_api_key,
+            gemini_model,
+            community_store_path,
         })
     }
 }

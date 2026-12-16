@@ -32,7 +32,7 @@
       </div>
 
       <div class="gateway-controls">
-        <div class="ip-chip mono" id="gw-ip-badge">IP: 194.152.38.14 · KG</div>
+        <div class="ip-chip mono" id="gw-ip-badge">IP: ...</div>
         <div class="lang-switch" role="group" aria-label="Language switcher">
           <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
           <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -89,7 +89,7 @@
         <nav class="buyer-nav" id="buyer-desktop-nav" aria-label="Buyer navigation"></nav>
 
         <div class="header-actions">
-          <span class="ip-chip mono hide-mobile" id="buyer-ip-badge">194.152.38.14 · KG</span>
+          <span class="ip-chip mono hide-mobile" id="buyer-ip-badge">IP: ...</span>
           <button type="button" id="buyer-bell-btn" class="icon-btn" aria-label="Notifications"></button>
           <button type="button" class="btn-ghost js-switch-role hide-mobile" data-i18n="switchRoleBtn">Сменить роль</button>
           <div class="lang-switch" role="group" aria-label="Language switcher">
@@ -135,9 +135,34 @@
               <div class="platforms-row" id="bh-platforms-row"></div>
 
               <div class="details-toggle-row">
+                <button type="button" id="bc-toggle-evidence" class="btn-ghost" data-i18n="bhToggleEvidence">
+                  + Скриншот / переписка (AI) ▾
+                </button>
                 <button type="button" id="bc-toggle-details" class="btn-ghost" data-i18n="bhToggleDetails">
                   Параметры сделки ▾
                 </button>
+              </div>
+
+              <div id="bc-evidence-panel" class="deal-details is-hidden">
+                <div class="evidence-upload-row">
+                  <label class="btn-outline file-pick-btn" for="bc-screenshot-input" data-i18n="bcPickScreenshot">
+                    Прикрепить скриншот профиля / чата
+                  </label>
+                  <input id="bc-screenshot-input" type="file" accept="image/*" class="is-hidden" />
+                  <span id="bc-screenshot-name" class="card-subtitle mono"></span>
+                  <button type="button" id="bc-clear-screenshot" class="btn-ghost is-hidden">&times;</button>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="bc-evidence-text" data-i18n="bcEvidenceTextLabel">
+                    Текст объявления или переписки (для AI/эвристик)
+                  </label>
+                  <textarea
+                    id="bc-evidence-text"
+                    rows="3"
+                    class="input"
+                    placeholder="Например: Просит 100% предоплату на MBank, самовывоза нет, обещает скидку -70% конфискат..."
+                  ></textarea>
+                </div>
               </div>
 
               <div id="bc-deal-details" class="deal-details is-hidden">
@@ -278,6 +303,8 @@
               <span id="br-verdict-badge" class="badge">—</span>
               <span id="br-platform-pill" class="mini-tag mono">—</span>
               <span id="br-fetch-pill" class="mini-tag mono">—</span>
+              <span id="br-source-pill" class="mini-tag mono">—</span>
+              <span id="br-confidence-pill" class="mini-tag mono">—</span>
               <span id="br-latency-pill" class="mini-tag mono">—</span>
             </div>
             <div class="kpi-grid-3">
@@ -295,6 +322,46 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- LIMITED PLATFORM / EVIDENCE ENHANCEMENT CARD -->
+        <div class="card stack-md is-hidden" id="br-limited-banner">
+          <div class="chart-head">
+            <h2 class="card-title" data-i18n="brLimitedTitle">Площадка скрыла профиль — усильте проверку скриншотом или перепиской</h2>
+            <span class="badge badge-review" data-i18n="brLimitedBadge">AI-допроверка</span>
+          </div>
+          <p class="card-subtitle" data-i18n="brLimitedDesc">
+            Instagram, TikTok и закрытые профили блокируют серверные запросы. Загрузите скриншот аккаунта или вставьте текст переписки с продавцом — VeriFlow проверит накрутку, давление, P2P-переводы и фишинг.
+          </p>
+          <div class="evidence-upload-row">
+            <label class="btn-outline file-pick-btn" for="br-screenshot-input" data-i18n="bcPickScreenshot">
+              Прикрепить скриншот профиля / чата
+            </label>
+            <input id="br-screenshot-input" type="file" accept="image/*" class="is-hidden" />
+            <span id="br-screenshot-name" class="card-subtitle mono"></span>
+            <button type="button" id="br-clear-screenshot" class="btn-ghost is-hidden">&times;</button>
+          </div>
+          <textarea
+            id="br-evidence-text"
+            rows="3"
+            class="input"
+            placeholder="Вставьте переписку или описание товара (например: только предоплата на карту, самовывоза нет)..."
+          ></textarea>
+          <div class="feedback-actions">
+            <button type="button" id="br-recheck-evidence-btn" class="btn-primary" data-i18n="brRecheckBtn">
+              Проверить скриншот / переписку →
+            </button>
+          </div>
+        </div>
+
+        <!-- AI EVIDENCE ANALYSIS CARD -->
+        <div class="card stack-md is-hidden" id="br-ai-card">
+          <div class="chart-head">
+            <h2 class="card-title" data-i18n="brAiTitle">AI-разбор скриншота и переписки</h2>
+            <span id="br-ai-score-pill" class="mini-tag mono">0 / 100</span>
+          </div>
+          <p id="br-ai-summary" class="card-subtitle"></p>
+          <ul id="br-ai-flags" class="bullet-list"></ul>
         </div>
 
         <!-- EXTRACTED SITE FACTS CARD -->
@@ -430,7 +497,7 @@
         </div>
         <div class="fact-cell">
           <span class="fact-label" data-i18n="buyerSheetIpLabel">Текущий IP</span>
-          <span class="fact-val mono break-all" id="buyer-sheet-ip">194.152.38.14 · KG</span>
+          <span class="fact-val mono break-all" id="buyer-sheet-ip">IP: ...</span>
         </div>
         <button type="button" class="btn-outline full-width js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
       </div>
@@ -468,7 +535,10 @@
         </div>
 
         <div class="header-actions">
-          <span class="ip-chip mono hide-mobile" id="seller-ip-badge">194.152.38.14 · KG</span>
+          <span class="status-pill mono hide-mobile" id="seller-auth-pill">Гость · Rust API</span>
+          <button type="button" id="btn-open-seller-auth" class="btn-outline" data-i18n="sellerLoginBtn">Войти / Облако</button>
+          <button type="button" id="btn-seller-logout" class="btn-ghost is-hidden" data-i18n="sellerLogoutBtn">Выйти</button>
+          <span class="ip-chip mono hide-mobile" id="seller-ip-badge">IP: ...</span>
           <button type="button" id="seller-bell-btn" class="icon-btn" aria-label="Alerts"></button>
           <button type="button" class="btn-ghost js-switch-role" data-i18n="switchRoleBtn">Сменить роль</button>
           <div class="lang-switch" role="group" aria-label="Language switcher">
@@ -706,6 +776,12 @@
           <div class="card stack-md">
             <h2 class="card-title" data-i18n="srWeightsTitle">Настройка весов 7 правил VeriFlow</h2>
             <div id="sr-rules-weights" class="stack-sm"></div>
+            <div class="feedback-bar">
+              <span id="sr-save-status" class="card-subtitle"></span>
+              <button type="button" id="sr-save-settings-btn" class="btn-primary" data-i18n="srSaveBtn">
+                Сохранить правила в облако
+              </button>
+            </div>
           </div>
         </section>
 
@@ -771,18 +847,32 @@
             <div class="card stack-md">
               <div class="chart-head">
                 <h2 class="card-title">Webhook / API</h2>
-                <span class="badge badge-approve" data-i18n="siWebhookBadge">Подключено</span>
+                <span id="si-webhook-badge" class="badge badge-approve" data-i18n="siWebhookBadge">Подключено</span>
               </div>
               <div class="field-group">
                 <label class="field-label" for="si-webhook-url">Endpoint URL</label>
-                <input id="si-webhook-url" type="text" class="input mono" value="https://api.myshop.kg/webhooks/antifraud" />
+                <input id="si-webhook-url" type="url" class="input mono" value="https://api.myshop.kg/webhooks/antifraud" />
               </div>
+              <div class="field-group">
+                <label class="field-label" data-i18n="siApiKeyLabel">Merchant API Key (X-API-Key)</label>
+                <div class="evidence-upload-row">
+                  <input id="si-api-key" type="text" readonly class="input mono" value="Войдите в облако для выпуска ключа" />
+                  <button type="button" id="si-copy-key-btn" class="btn-outline" data-i18n="siCopyBtn">Копировать</button>
+                  <button type="button" id="si-rotate-key-btn" class="btn-ghost" data-i18n="siRotateBtn">Обновить</button>
+                </div>
+              </div>
+              <div class="feedback-actions">
+                <button type="button" id="si-save-webhook-btn" class="btn-outline" data-i18n="siSaveWebhookBtn">Сохранить URL</button>
+                <button type="button" id="si-test-webhook-btn" class="btn-primary" data-i18n="siTestWebhookBtn">Отправить тестовый Webhook</button>
+              </div>
+              <div id="si-webhook-test-result" class="empty-box is-hidden"></div>
+              <pre id="si-curl-example" class="code-block mono"></pre>
               <div class="backend-connect">
                 <label class="toggle-inline">
                   <input type="checkbox" id="backend-toggle" />
                   <span data-i18n="scorerBackendToggle">Локальный Rust API (127.0.0.1:8000)</span>
                 </label>
-                <span id="backend-status" class="status-pill mono">Offline</span>
+                <span id="backend-status" class="status-pill mono is-online">Render Cloud API</span>
               </div>
             </div>
           </div>
@@ -956,6 +1046,47 @@ trunk serve --manifest-path frontend/Cargo.toml</pre>
         Команда разработки двухконтурной антифрод-платформы на Rust:
       </p>
       <div class="team-grid" id="support-team-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SELLER CLOUD AUTH + IP GUARD -->
+  <div id="seller-auth-modal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="card-title" data-i18n="sauthTitle">Облачный кабинет продавца (Render + Firebase)</h2>
+        <button type="button" id="seller-auth-close" class="btn-ghost">&times;</button>
+      </div>
+
+      <div class="subtabs" id="sauth-tabs">
+        <button type="button" class="subtab-btn is-active" data-sauth-tab="login" data-i18n="sauthLoginTab">Вход</button>
+        <button type="button" class="subtab-btn" data-sauth-tab="register" data-i18n="sauthRegisterTab">Регистрация</button>
+      </div>
+
+      <form id="seller-auth-form" class="stack-sm">
+        <div class="field-group is-hidden" id="sauth-name-wrap">
+          <label class="field-label" for="sauth-name" data-i18n="sauthNameLabel">Название магазина / Имя</label>
+          <input id="sauth-name" type="text" class="input" placeholder="Bishkek Tech Store" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="sauth-email">Email</label>
+          <input id="sauth-email" type="email" inputmode="email" autocapitalize="none" class="input" placeholder="merchant@shop.kg" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="sauth-password" data-i18n="sauthPassLabel">Пароль (от 6 символов)</label>
+          <input id="sauth-password" type="password" class="input" placeholder="••••••" required />
+        </div>
+        <div id="sauth-error" class="empty-box is-hidden"></div>
+        <button type="submit" id="sauth-submit-btn" class="btn-primary full-width" data-i18n="sauthLoginTab">Войти</button>
+      </form>
+
+      <div id="sauth-ip-step" class="challenge-card is-hidden">
+        <div class="challenge-warn" data-i18n="ipgWarnTitle">Обнаружен вход с нового IP-адреса</div>
+        <p class="card-subtitle" id="sauth-ip-desc"></p>
+        <div class="challenge-input-row">
+          <input id="sauth-ip-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="input mono" placeholder="000000" />
+          <button type="button" id="sauth-ip-verify-btn" class="btn-primary" data-i18n="ipgVerifyBtn">Подтвердить IP</button>
+        </div>
+      </div>
     </div>
   </div>
 

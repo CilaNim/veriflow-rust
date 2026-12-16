@@ -65,6 +65,9 @@ pub fn BuyerHomeView() -> impl IntoView {
                 uses_personal_card_transfer: Some(uses_personal_card_transfer.get_untracked()),
                 stock_photos_suspected: Some(stock_photos_suspected.get_untracked()),
                 contact_email: (!email_val.is_empty()).then_some(email_val),
+                evidence_text: None,
+                screenshot_base64: None,
+                screenshot_mime: None,
             }
         } else {
             AnalyzeBuyerCheckRequest {

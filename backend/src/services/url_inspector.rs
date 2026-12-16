@@ -10,6 +10,8 @@ use url::Url;
 
 use crate::models::InspectedSiteData;
 use crate::services::ip_service;
+use crate::services::platform_adapters;
+use crate::services::threat_intel::ThreatIntelCache;
 
 const HTTP_FETCH_TIMEOUT: Duration = Duration::from_secs(6);
 const DNS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -140,16 +142,29 @@ fn classify_platform(host: &str, registrable: &str) -> String {
         "lalafo".to_string()
     } else if check == "kaspi.kz" || host.ends_with(".kaspi.kz") {
         "kaspi".to_string()
+    } else if check == "tiktok.com" || host.ends_with(".tiktok.com") {
+        "tiktok".to_string()
+    } else if check == "wa.me" || check == "whatsapp.com" || host.ends_with(".whatsapp.com") {
+        "whatsapp".to_string()
     } else {
         "website".to_string()
     }
 }
 
 pub async fn inspect_url(http: &reqwest::Client, raw_url: &str) -> InspectedSiteData {
+    inspect_url_enriched(http, raw_url, None).await
+}
+
+pub async fn inspect_url_enriched(
+    http: &reqwest::Client,
+    raw_url: &str,
+    threat_cache: Option<&ThreatIntelCache>,
+) -> InspectedSiteData {
     let (normalized_url, registrable_domain, platform) = normalize_and_classify_url(raw_url);
     if normalized_url.is_empty() {
         return InspectedSiteData {
             fetch_status: "UNREACHABLE".to_string(),
+            data_confidence: "LOW".to_string(),
             platform,
             ..Default::default()
         };
@@ -166,54 +181,128 @@ pub async fn inspect_url(http: &reqwest::Client, raw_url: &str) -> InspectedSite
         .map(|u| u.scheme() == "https")
         .unwrap_or(false);
 
-    let (http_res, dns_res, rdap_res) = tokio::join!(
-        fetch_html_snapshot(http, &normalized_url),
-        resolve_host_ip(&host_for_dns),
-        fetch_rdap_info(http, &registrable_domain),
-    );
-
     let mut data = InspectedSiteData {
         normalized_url: normalized_url.clone(),
-        final_url: http_res
-            .final_url
-            .clone()
-            .unwrap_or_else(|| normalized_url.clone()),
-        registrable_domain,
+        final_url: normalized_url.clone(),
+        registrable_domain: registrable_domain.clone(),
         platform: platform.clone(),
-        fetch_status: http_res.fetch_status,
-        http_status: http_res.http_status,
-        redirect_count: http_res.redirect_count,
-        is_https: http_res
-            .final_url
-            .as_deref()
-            .map(|u| u.starts_with("https://"))
-            .unwrap_or(is_https),
-        server_ip: dns_res.as_ref().map(|(ip, _)| ip.clone()),
-        server_country: dns_res.map(|(_, country)| country),
-        domain_age_days: rdap_res.0,
-        rdap_registrar: rdap_res.1,
+        fetch_status: "OK".to_string(),
+        is_https,
+        data_confidence: "MEDIUM".to_string(),
         ..Default::default()
     };
 
-    if let Some(html) = http_res.html {
-        let facts = parse_html_metadata(&html, &data.final_url, &platform);
-        data.page_title = facts.page_title;
-        data.og_title = facts.og_title;
-        data.og_description = facts.og_description;
-        data.og_image = facts.og_image;
-        data.detected_price = facts.detected_price;
-        data.detected_currency = facts.detected_currency;
-        data.detected_rating = facts.detected_rating;
-        data.detected_reviews = facts.detected_reviews;
-        data.detected_followers = facts.detected_followers;
-        data.has_prepayment_signals = facts.has_prepayment_signals;
-        data.has_buyer_protection_signals = facts.has_buyer_protection_signals;
-        data.has_legal_entity_signals = facts.has_legal_entity_signals;
-        data.detected_phones = facts.detected_phones;
-        data.detected_emails = facts.detected_emails;
-        data.extracted_signals = facts.extracted_signals;
+    let threat_fut = async {
+        if let Some(cache) = threat_cache {
+            cache
+                .is_known_phishing(http, &normalized_url, &host_for_dns)
+                .await
+        } else {
+            false
+        }
+    };
+
+    if platform == "wildberries" {
+        let (wb_ok, dns_res, is_phish) = tokio::join!(
+            platform_adapters::inspect_wildberries(http, &normalized_url, &mut data),
+            resolve_host_ip(&host_for_dns),
+            threat_fut,
+        );
+        data.server_ip = dns_res.as_ref().map(|(ip, _)| ip.clone());
+        data.server_country = dns_res.map(|(_, country)| country);
+        data.threat_feed_match = is_phish;
+        if !wb_ok {
+            data.fetch_status = "LIMITED_BY_PLATFORM".to_string();
+            data.data_confidence = "LIMITED_BY_PLATFORM".to_string();
+            data.domain_age_days = None;
+            push_unique(&mut data.extracted_signals, "limited_by_platform");
+        }
+    } else if platform == "telegram" {
+        let (_tg_ok, dns_res, is_phish) = tokio::join!(
+            platform_adapters::inspect_telegram(http, &normalized_url, &mut data),
+            resolve_host_ip(&host_for_dns),
+            threat_fut,
+        );
+        data.server_ip = dns_res.as_ref().map(|(ip, _)| ip.clone());
+        data.server_country = dns_res.map(|(_, country)| country);
+        data.threat_feed_match = is_phish;
+    } else if matches!(platform.as_str(), "instagram" | "tiktok" | "whatsapp") {
+        let (dns_res, is_phish) = tokio::join!(resolve_host_ip(&host_for_dns), threat_fut);
+        data.server_ip = dns_res.as_ref().map(|(ip, _)| ip.clone());
+        data.server_country = dns_res.map(|(_, country)| country);
+        data.threat_feed_match = is_phish;
+        platform_adapters::apply_closed_social_profile_metadata(&platform, &mut data);
+    } else {
+        let (http_res, dns_res, rdap_res, is_phish) = tokio::join!(
+            fetch_html_snapshot(http, &normalized_url),
+            resolve_host_ip(&host_for_dns),
+            fetch_rdap_info(http, &registrable_domain),
+            threat_fut,
+        );
+
+        data.final_url = http_res
+            .final_url
+            .clone()
+            .unwrap_or_else(|| normalized_url.clone());
+        data.fetch_status = http_res.fetch_status;
+        data.http_status = http_res.http_status;
+        data.redirect_count = http_res.redirect_count;
+        data.is_https = http_res
+            .final_url
+            .as_deref()
+            .map(|u| u.starts_with("https://"))
+            .unwrap_or(is_https);
+        data.server_ip = dns_res.as_ref().map(|(ip, _)| ip.clone());
+        data.server_country = dns_res.map(|(_, country)| country);
+        data.domain_age_days = rdap_res.0;
+        data.rdap_registrar = rdap_res.1;
+        data.threat_feed_match = is_phish;
+
+        if let Some(html) = http_res.html {
+            let facts = parse_html_metadata(&html, &data.final_url, &platform);
+            data.page_title = facts.page_title;
+            data.og_title = facts.og_title;
+            data.og_description = facts.og_description;
+            data.og_image = facts.og_image;
+            data.detected_price = facts.detected_price;
+            data.detected_currency = facts.detected_currency;
+            data.detected_rating = facts.detected_rating;
+            data.detected_reviews = facts.detected_reviews;
+            data.detected_followers = facts.detected_followers;
+            data.has_prepayment_signals = facts.has_prepayment_signals;
+            data.has_buyer_protection_signals = facts.has_buyer_protection_signals;
+            data.has_legal_entity_signals = facts.has_legal_entity_signals;
+            data.detected_phones = facts.detected_phones;
+            data.detected_emails = facts.detected_emails;
+            data.extracted_signals = facts.extracted_signals;
+            platform_adapters::extract_next_data_facts(&html, &mut data);
+        }
+
+        if matches!(platform.as_str(), "ozon" | "kaspi" | "aliexpress")
+            && data.fetch_status != "OK"
+        {
+            data.fetch_status = "LIMITED_BY_PLATFORM".to_string();
+            data.data_confidence = "LIMITED_BY_PLATFORM".to_string();
+            data.domain_age_days = None;
+            push_unique(&mut data.extracted_signals, "limited_by_platform");
+        } else if data.fetch_status == "OK" {
+            let has_rich = data.detected_price.is_some()
+                || data.detected_rating.is_some()
+                || data.has_legal_entity_signals
+                || data.seller_name.is_some();
+            data.data_confidence = if has_rich {
+                "HIGH".to_string()
+            } else {
+                "MEDIUM".to_string()
+            };
+        } else {
+            data.data_confidence = "LOW".to_string();
+        }
     }
 
+    if data.threat_feed_match {
+        push_unique(&mut data.extracted_signals, "openphish_match");
+    }
     if data.is_https {
         push_unique(&mut data.extracted_signals, "https_active");
     } else {

@@ -11,6 +11,13 @@ use veriflow_backend::ml::features::{
 };
 use veriflow_backend::ml::model::{BuyerFraudModel, FraudModel};
 use veriflow_backend::models::{AnalyzeBuyerCheckRequest, InspectedSiteData, UserSettings};
+use veriflow_backend::services::ai_evidence::{
+    analyze_evidence_heuristics, gemini_endpoint_for_key,
+};
+use veriflow_backend::services::platform_adapters::{
+    extract_wb_nm_id, parse_telegram_channel_html, wb_basket_host,
+};
+use veriflow_backend::services::threat_intel::parse_openphish_feed;
 use veriflow_backend::services::url_inspector::{normalize_and_classify_url, parse_html_metadata};
 
 fn clean_features() -> TransactionFeatures {
@@ -54,6 +61,7 @@ fn safe_buyer_request() -> AnalyzeBuyerCheckRequest {
         uses_personal_card_transfer: Some(false),
         stock_photos_suspected: Some(false),
         contact_email: Some("support@official-tech.com".to_string()),
+        ..Default::default()
     }
 }
 
@@ -72,6 +80,7 @@ fn scam_buyer_request() -> AnalyzeBuyerCheckRequest {
         uses_personal_card_transfer: Some(true),
         stock_photos_suspected: Some(true),
         contact_email: Some("sales@tempmail.com".to_string()),
+        ..Default::default()
     }
 }
 
@@ -521,4 +530,119 @@ fn dual_url_scorer_differentiates_sites_and_emits_both_risk_sides() {
         assert!(!item.description_ru.trim().is_empty());
         assert!(!item.description_en.trim().is_empty());
     }
+}
+
+#[test]
+fn wb_url_parser_and_basket_mapping() {
+    let url = "https://www.wildberries.ru/catalog/211695539/detail.aspx?targetUrl=GP";
+    let nm = extract_wb_nm_id(url).expect("Should extract WB nmId");
+    assert_eq!(nm, 211_695_539);
+    assert_eq!(wb_basket_host(nm / 100_000), "14");
+    assert_eq!(extract_wb_nm_id("https://ozon.ru/product/123"), None);
+}
+
+#[test]
+fn telegram_channel_html_parser_extracts_subs_scam_and_signals() {
+    let html = r#"
+    <html><body>
+      <div class="tgme_channel_info_header_title">Electro Drop KG</div>
+      <div class="tgme_channel_info_header_labels"><span class="scam-icon">SCAM</span></div>
+      <div class="tgme_channel_info_counter"><span class="counter_value">12.4K</span></div>
+      <div class="tgme_channel_info_description">Только 100% предоплата на карту MBank! Без возврата.</div>
+      <div class="tgme_widget_message_text">iPhone 16 Pro конфискат, оплата до отправки.</div>
+      <time datetime="2026-10-01T12:00:00+00:00"></time>
+    </body></html>
+    "#;
+    let mut data = InspectedSiteData {
+        platform: "telegram".to_string(),
+        is_https: true,
+        ..Default::default()
+    };
+    parse_telegram_channel_html(html, "electro_drop_9999", &mut data);
+    assert_eq!(data.seller_id.as_deref(), Some("tg:@electro_drop_9999"));
+    assert_eq!(data.detected_followers, Some(12_400));
+    assert!(data.platform_scam_flag);
+    assert!(data.has_prepayment_signals);
+    assert_eq!(data.data_confidence, "HIGH");
+    assert!(data.handle_risk_signals.iter().any(|s| s == "handle_throwaway_pattern"));
+}
+
+#[test]
+fn closed_instagram_profile_never_scores_fake_safe() {
+    let buyer_model = BuyerFraudModel::train_from_seed(101, 3000);
+    let ig_site = InspectedSiteData {
+        normalized_url: "https://www.instagram.com/apple_opt_99999/".to_string(),
+        final_url: "https://www.instagram.com/apple_opt_99999/".to_string(),
+        registrable_domain: "instagram.com".to_string(),
+        platform: "instagram".to_string(),
+        fetch_status: "LIMITED_BY_PLATFORM".to_string(),
+        data_confidence: "LIMITED_BY_PLATFORM".to_string(),
+        seller_id: Some("ig:@apple_opt_99999".to_string()),
+        seller_name: Some("@apple_opt_99999".to_string()),
+        handle_risk_signals: vec![
+            "handle_brand_impersonation".to_string(),
+            "handle_throwaway_pattern".to_string(),
+        ],
+        is_https: true,
+        domain_age_days: None,
+        ..Default::default()
+    };
+    let req = AnalyzeBuyerCheckRequest {
+        target_input: ig_site.normalized_url.clone(),
+        ..Default::default()
+    };
+    let res = score_dual_url_check(&buyer_model, &ig_site, &req, 0);
+    assert_ne!(res.verdict, "SAFE");
+    assert!(res.trust_score <= 58);
+    assert!(res.buyer_risks.iter().any(|r| r.code == "LIMITED_PLATFORM_DATA"));
+}
+
+#[test]
+fn openphish_and_ai_evidence_escalate_to_scam() {
+    let (urls, hosts) = parse_openphish_feed("https://evil-pay.xyz/login\nhttp://fake-wb.top/\n");
+    assert!(urls.contains("https://evil-pay.xyz/login"));
+    assert!(hosts.contains("fake-wb.top"));
+
+    let ai = analyze_evidence_heuristics(
+        "Срочно! Только 100% предоплата на карту MBank, самовывоза нет, конфискат -70%!",
+        false,
+    );
+    assert!(ai.risk_score >= 65.0);
+    assert!(ai.detected_prepayment);
+    assert!(ai.detected_personal_card);
+    assert!(ai.detected_refuses_pickup);
+
+    let buyer_model = BuyerFraudModel::train_from_seed(101, 3000);
+    let phish_site = InspectedSiteData {
+        normalized_url: "https://fake-wb.top/pay".to_string(),
+        final_url: "https://fake-wb.top/pay".to_string(),
+        registrable_domain: "fake-wb.top".to_string(),
+        platform: "website".to_string(),
+        fetch_status: "OK".to_string(),
+        threat_feed_match: true,
+        is_https: true,
+        ..Default::default()
+    };
+    let req = AnalyzeBuyerCheckRequest {
+        target_input: phish_site.normalized_url.clone(),
+        ..Default::default()
+    };
+    let res = score_dual_url_check(&buyer_model, &phish_site, &req, 0);
+    assert_eq!(res.verdict, "SCAM");
+    assert!(res.buyer_risks.iter().any(|r| r.code == "THREAT_FEED_PHISHING"));
+}
+
+#[test]
+fn gemini_endpoint_routes_vertex_express_and_ai_studio() {
+    let vertex_ep = gemini_endpoint_for_key("AQ.dummy_test_key", "gemini-2.5-flash-lite");
+    assert_eq!(
+        vertex_ep,
+        "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent"
+    );
+
+    let studio_ep = gemini_endpoint_for_key("AIzaDummyTestKey", "gemini-2.5-flash-lite");
+    assert_eq!(
+        studio_ep,
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"
+    );
 }

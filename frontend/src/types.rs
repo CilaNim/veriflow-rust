@@ -153,6 +153,34 @@ pub struct InspectedSiteData {
     pub rdap_registrar: Option<String>,
     #[serde(default)]
     pub extracted_signals: Vec<String>,
+    #[serde(default)]
+    pub seller_name: Option<String>,
+    #[serde(default)]
+    pub seller_id: Option<String>,
+    #[serde(default)]
+    pub seller_legal_id: Option<String>,
+    #[serde(default)]
+    pub data_confidence: String,
+    #[serde(default)]
+    pub threat_feed_match: bool,
+    #[serde(default)]
+    pub platform_verified: bool,
+    #[serde(default)]
+    pub platform_scam_flag: bool,
+    #[serde(default)]
+    pub handle_risk_signals: Vec<String>,
+    #[serde(default)]
+    pub ai_analysis_used: bool,
+    #[serde(default)]
+    pub ai_risk_score: Option<f64>,
+    #[serde(default)]
+    pub ai_summary_ru: Option<String>,
+    #[serde(default)]
+    pub ai_summary_en: Option<String>,
+    #[serde(default)]
+    pub ai_red_flags: Vec<String>,
+    #[serde(default)]
+    pub detected_market_price: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -182,6 +210,12 @@ pub struct AnalyzeBuyerCheckRequest {
     pub stock_photos_suspected: Option<bool>,
     #[serde(default)]
     pub contact_email: Option<String>,
+    #[serde(default)]
+    pub evidence_text: Option<String>,
+    #[serde(default)]
+    pub screenshot_base64: Option<String>,
+    #[serde(default)]
+    pub screenshot_mime: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -381,6 +415,10 @@ pub struct UserSettings {
     pub webhook_connected: bool,
     #[serde(default = "default_webhook_url")]
     pub webhook_url: String,
+    #[serde(default)]
+    pub merchant_api_key: String,
+    #[serde(default)]
+    pub webhook_secret: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

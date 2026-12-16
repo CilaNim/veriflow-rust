@@ -1,4 +1,7 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 fn default_role() -> String {
     "buyer".to_string()
@@ -14,6 +17,14 @@ fn default_true() -> bool {
 
 fn default_webhook_url() -> String {
     "https://api.myshop.kg/webhooks/antifraud".to_string()
+}
+
+pub fn default_merchant_api_key() -> String {
+    format!("vf_live_{}", &Uuid::new_v4().simple().to_string()[..24])
+}
+
+pub fn default_webhook_secret() -> String {
+    format!("whsec_{}", &Uuid::new_v4().simple().to_string()[..24])
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -158,6 +169,34 @@ pub struct InspectedSiteData {
     pub rdap_registrar: Option<String>,
     #[serde(default)]
     pub extracted_signals: Vec<String>,
+    #[serde(default)]
+    pub seller_name: Option<String>,
+    #[serde(default)]
+    pub seller_id: Option<String>,
+    #[serde(default)]
+    pub seller_legal_id: Option<String>,
+    #[serde(default)]
+    pub data_confidence: String,
+    #[serde(default)]
+    pub threat_feed_match: bool,
+    #[serde(default)]
+    pub platform_verified: bool,
+    #[serde(default)]
+    pub platform_scam_flag: bool,
+    #[serde(default)]
+    pub handle_risk_signals: Vec<String>,
+    #[serde(default)]
+    pub ai_analysis_used: bool,
+    #[serde(default)]
+    pub ai_risk_score: Option<f64>,
+    #[serde(default)]
+    pub ai_summary_ru: Option<String>,
+    #[serde(default)]
+    pub ai_summary_en: Option<String>,
+    #[serde(default)]
+    pub ai_red_flags: Vec<String>,
+    #[serde(default)]
+    pub detected_market_price: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -187,6 +226,12 @@ pub struct AnalyzeBuyerCheckRequest {
     pub stock_photos_suspected: Option<bool>,
     #[serde(default)]
     pub contact_email: Option<String>,
+    #[serde(default)]
+    pub evidence_text: Option<String>,
+    #[serde(default)]
+    pub screenshot_base64: Option<String>,
+    #[serde(default)]
+    pub screenshot_mime: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -386,6 +431,10 @@ pub struct UserSettings {
     pub webhook_connected: bool,
     #[serde(default = "default_webhook_url")]
     pub webhook_url: String,
+    #[serde(default = "default_merchant_api_key")]
+    pub merchant_api_key: String,
+    #[serde(default = "default_webhook_secret")]
+    pub webhook_secret: String,
 }
 
 impl Default for UserSettings {
@@ -402,6 +451,8 @@ impl Default for UserSettings {
             payment_provider_connected: false,
             webhook_connected: true,
             webhook_url: default_webhook_url(),
+            merchant_api_key: default_merchant_api_key(),
+            webhook_secret: default_webhook_secret(),
         }
     }
 }
@@ -446,4 +497,55 @@ pub struct ActivityReportResponse {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DeleteActivityResponse {
     pub deleted_count: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PublicReportRequest {
+    pub target_input: String,
+    #[serde(default)]
+    pub normalized_seller: Option<String>,
+    pub feedback: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PublicReportResponse {
+    pub normalized_seller: String,
+    pub community_complaints: u32,
+    pub confirmations: u32,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PublicSellerAnalyzeRequest {
+    #[serde(flatten)]
+    pub transaction: AnalyzeTransactionRequest,
+    #[serde(default)]
+    pub block_threshold: Option<u8>,
+    #[serde(default)]
+    pub auto_block_high_risk: Option<bool>,
+    #[serde(default)]
+    pub send_medium_to_review: Option<bool>,
+    #[serde(default)]
+    pub rule_weights: Option<HashMap<String, f64>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TestWebhookRequest {
+    pub webhook_url: String,
+    #[serde(default)]
+    pub webhook_secret: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TestWebhookResponse {
+    pub delivered: bool,
+    pub status_code: Option<u16>,
+    pub latency_ms: f64,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RotateApiKeyResponse {
+    pub merchant_api_key: String,
+    pub webhook_secret: String,
 }

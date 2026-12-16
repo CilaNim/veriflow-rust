@@ -2225,3 +2225,34 @@ body {
     color: var(--accent);
   }
 }
+
+.evidence-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.file-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.mini-tag-safe {
+  background-color: var(--safe-bg);
+  border-color: var(--safe-bd);
+  color: var(--safe-fg);
+}
+
+.mini-tag-warn {
+  background-color: var(--caution-bg);
+  border-color: var(--caution-bd);
+  color: var(--caution-fg);
+}
+
+.mini-tag-danger {
+  background-color: var(--scam-bg);
+  border-color: var(--scam-bd);
+  color: var(--scam-fg);
+}

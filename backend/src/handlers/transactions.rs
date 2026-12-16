@@ -17,8 +17,12 @@ use crate::{
         firestore::{Filter, StructuredQuery},
     },
     handlers::settings::load_settings_or_default,
+    handlers::webhooks::dispatch_webhook_if_configured,
     ml::features::TransactionFeatures,
-    models::{AnalyzeTransactionRequest, OverrideDecisionRequest, TransactionRecord},
+    models::{
+        AnalyzeTransactionRequest, OverrideDecisionRequest, PublicSellerAnalyzeRequest,
+        TransactionRecord, UserSettings,
+    },
     AppState,
 };
 
@@ -184,7 +188,149 @@ pub async fn analyze_transaction(
         .set_document("transactions", &record.id, &record, &auth.id_token)
         .await?;
 
+    dispatch_webhook_if_configured(state.http.clone(), settings, record.clone());
+
     Ok(Json(record))
+}
+
+pub async fn public_analyze_transaction(
+    State(state): State<AppState>,
+    Json(payload): Json<PublicSellerAnalyzeRequest>,
+) -> Result<Json<TransactionRecord>, AppError> {
+    let req = payload.transaction;
+    if !req.amount.is_finite() || req.amount <= 0.0 {
+        return Err(AppError::BadRequest(
+            "Transaction amount must be a positive number".into(),
+        ));
+    }
+    if req.currency.trim().is_empty() || req.user_email.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "Currency and user_email are required".into(),
+        ));
+    }
+
+    let mut settings = UserSettings::default();
+    if let Some(bt) = payload.block_threshold {
+        settings.block_threshold = bt.clamp(10, 100);
+        if settings.review_threshold >= settings.block_threshold {
+            settings.review_threshold = settings.block_threshold.saturating_sub(10);
+        }
+    }
+    if let Some(ab) = payload.auto_block_high_risk {
+        settings.auto_block_high_risk = ab;
+    }
+    if let Some(sr) = payload.send_medium_to_review {
+        settings.send_medium_to_review = sr;
+    }
+    if let Some(weights) = payload.rule_weights {
+        for r in &mut settings.rules_config {
+            if let Some(&w) = weights.get(&r.code) {
+                if w.is_finite() {
+                    r.weight = w.clamp(0.0, 100.0);
+                }
+            }
+        }
+    }
+
+    let currency = req.currency.trim().to_uppercase();
+    let amount_usd = convert_to_usd(req.amount, &currency);
+    let card_country = req.card_country.trim().to_uppercase();
+    let ip_country = req.ip_country.trim().to_uppercase();
+    let geo_mismatch = !card_country.is_empty()
+        && !ip_country.is_empty()
+        && ip_country != "LOCAL"
+        && ip_country != "UN"
+        && card_country != ip_country;
+
+    let transaction_hour = req
+        .transaction_hour
+        .unwrap_or_else(|| Utc::now().hour() as u8)
+        .min(23);
+    let merchant_category = req.merchant_category.trim().to_lowercase();
+    let merchant_name = if req.merchant_name.trim().is_empty() {
+        format!("Merchant ({})", merchant_category)
+    } else {
+        req.merchant_name.trim().to_string()
+    };
+    let velocity_10m = req
+        .simulated_velocity_10m
+        .unwrap_or(0)
+        .max(req.failed_attempts);
+
+    let features = TransactionFeatures {
+        amount_usd,
+        geo_mismatch,
+        is_new_device: req.is_new_device,
+        account_age_days: req.account_age_days,
+        transaction_hour,
+        merchant_category: merchant_category.clone(),
+        velocity_10m,
+        user_email: req.user_email.trim().to_lowercase(),
+    };
+
+    let scored = score_transaction(&state.model, &features, &settings);
+    let uuid_v4 = Uuid::new_v4();
+    let tx_id = format!(
+        "PUBTX-{}",
+        &uuid_v4.simple().to_string()[..8].to_uppercase()
+    );
+    let order_number = if req.order_number.trim().is_empty() {
+        let num = 10500 + (uuid_v4.as_u128() % 9000) as u32;
+        format!("#{num}")
+    } else {
+        let trimmed = req.order_number.trim();
+        if trimmed.starts_with('#') {
+            trimmed.to_string()
+        } else {
+            format!("#{trimmed}")
+        }
+    };
+
+    Ok(Json(TransactionRecord {
+        id: tx_id,
+        owner_uid: "public".to_string(),
+        amount: req.amount,
+        currency,
+        amount_usd,
+        card_bin: req.card_bin.trim().to_string(),
+        card_last4: req.card_last4.trim().to_string(),
+        card_country,
+        ip_address: req.ip_address.trim().to_string(),
+        ip_country,
+        geo_mismatch,
+        device_id: req.device_id.trim().to_string(),
+        is_new_device: req.is_new_device,
+        user_email: req.user_email.trim().to_lowercase(),
+        account_age_days: req.account_age_days,
+        merchant_category,
+        merchant_name,
+        transaction_hour,
+        velocity_10m,
+        order_number,
+        items_count: req.items_count.max(1),
+        delivery_city: if req.delivery_city.trim().is_empty() {
+            "г. Бишкек".to_string()
+        } else {
+            req.delivery_city.trim().to_string()
+        },
+        payment_method: if req.payment_method.trim().is_empty() {
+            "Банковская карта".to_string()
+        } else {
+            req.payment_method.trim().to_string()
+        },
+        failed_attempts: req.failed_attempts,
+        ml_score: scored.ml_score,
+        rule_score: scored.rule_score,
+        risk_score: scored.risk_score,
+        verdict: scored.verdict.clone(),
+        final_status: scored.verdict,
+        is_overridden: false,
+        override_note: None,
+        overridden_by: None,
+        reasons: scored.reasons,
+        latency_ms: scored.latency_ms,
+        created_at: Utc::now().to_rfc3339(),
+    }))
 }
 
 pub async fn list_transactions(

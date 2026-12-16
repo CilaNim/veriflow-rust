@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::{
     http::{
         header::{AUTHORIZATION, CONTENT_TYPE},
-        HeaderValue, Method,
+        HeaderName, HeaderValue, Method,
     },
     routing::{delete, get, patch, post},
     Json, Router,
@@ -16,10 +16,14 @@ use tower_http::cors::CorsLayer;
 use veriflow_backend::{
     config::Config,
     firebase::{auth::new_auth_cache, firestore::FirestoreClient},
-    handlers::{activity, auth, buyer_checks, metrics, network, settings, transactions},
+    handlers::{activity, auth, buyer_checks, metrics, network, settings, transactions, webhooks},
     ml::model::{BuyerFraudModel, FraudModel},
-    new_pending_challenge_cache,
-    services::ip_service::new_ip_cache,
+    new_merchant_key_cache, new_pending_challenge_cache,
+    services::{
+        community_store::CommunityStore,
+        ip_service::new_ip_cache,
+        threat_intel::new_threat_intel_cache,
+    },
     AppState,
 };
 
@@ -48,6 +52,7 @@ async fn main() {
     );
 
     let firestore = FirestoreClient::new(http.clone(), config.firebase_project_id.clone());
+    let community_store = CommunityStore::load(&config.community_store_path);
 
     let state = AppState {
         config: Arc::new(config),
@@ -58,6 +63,9 @@ async fn main() {
         auth_cache: new_auth_cache(),
         ip_cache: new_ip_cache(),
         ip_challenges: new_pending_challenge_cache(),
+        threat_intel: new_threat_intel_cache(),
+        community_store,
+        merchant_keys: new_merchant_key_cache(),
     };
 
     let allowed_origins: Vec<HeaderValue> = state
@@ -77,12 +85,24 @@ async fn main() {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers([AUTHORIZATION, CONTENT_TYPE]);
+        .allow_headers([
+            AUTHORIZATION,
+            CONTENT_TYPE,
+            HeaderName::from_static("x-api-key"),
+        ]);
 
     let api_routes = Router::new()
         .route("/health", get(health_check))
         .route("/network/ip", get(network::get_ip))
         .route("/public/inspect", post(buyer_checks::public_inspect))
+        .route("/public/report", post(buyer_checks::public_report))
+        .route(
+            "/public/seller/analyze",
+            post(transactions::public_analyze_transaction),
+        )
+        .route("/webhook/orders", post(webhooks::ingest_webhook_order))
+        .route("/seller/webhooks/test", post(webhooks::test_webhook))
+        .route("/seller/api-key/rotate", post(webhooks::rotate_api_key))
         .route("/auth/register", post(auth::register))
         .route("/auth/login", post(auth::login))
         .route("/auth/verify-ip", post(auth::verify_ip))

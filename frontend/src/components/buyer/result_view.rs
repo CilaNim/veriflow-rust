@@ -142,6 +142,11 @@ pub fn BuyerResultView() -> impl IntoView {
                 let fetch_label = match site.fetch_status.as_str() {
                     "OK" => t.br_status_ok.to_string(),
                     "RESTRICTED_BY_SITE" => t.br_status_restricted.to_string(),
+                    "LIMITED_BY_PLATFORM" => if lang == Lang::Ru {
+                        "Ограничено площадкой".to_string()
+                    } else {
+                        "Limited by platform".to_string()
+                    },
                     "UNREACHABLE" => t.br_status_unreachable.to_string(),
                     _ => site.fetch_status.clone(),
                 };
@@ -167,8 +172,13 @@ pub fn BuyerResultView() -> impl IntoView {
                     if !site.detected_phones.is_empty() {
                         parts.push(site.detected_phones.join(", "));
                     }
-                    if site.has_legal_entity_signals {
+                    if let Some(ref legal_id) = site.seller_legal_id {
+                        parts.push(legal_id.clone());
+                    } else if site.has_legal_entity_signals {
                         parts.push("Legal ID".to_string());
+                    }
+                    if let Some(ref sname) = site.seller_name {
+                        parts.insert(0, sname.clone());
                     }
                     if parts.is_empty() {
                         t.br_unknown.to_string()
