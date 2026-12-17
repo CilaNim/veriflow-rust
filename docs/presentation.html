@@ -1,0 +1,1149 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFlow — Hack Bishkek 2026 Pitch Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #FAF8F7;
+      --bg-surface: #FFFFFF;
+      --bg-blush: #FBF4F3;
+      --border: #EAE3E1;
+      --text-primary: #1D191A;
+      --text-secondary: #544D4F;
+      --text-muted: #6E6567;
+      --accent: #6B242B;
+      --accent-hover: #561C22;
+      --accent-soft: #F7EFF0;
+      --safe-fg: #216E39;
+      --safe-bg: #EBF7EE;
+      --caution-fg: #B56A10;
+      --caution-bg: #FEF5E7;
+      --scam-fg: #B92D2D;
+      --scam-bg: #FDECEC;
+      --slide-w: 1280px;
+      --slide-h: 720px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #1D191A;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-primary);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Stage & Deck */
+    .deck-viewport {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #2D2224 0%, #161213 100%);
+    }
+
+    .deck-stage {
+      width: var(--slide-w);
+      height: var(--slide-h);
+      position: relative;
+      transform-origin: center center;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.55);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-canvas);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: var(--slide-w);
+      height: var(--slide-h);
+      background: var(--bg-canvas);
+      padding: 46px 60px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.988);
+      transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+      z-index: 2;
+    }
+
+    /* Subtle Kyrgyz mountain silhouette & grid background */
+    .slide::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 88% 12%, rgba(107, 36, 43, 0.06) 0%, transparent 42%),
+        radial-gradient(circle at 12% 88%, rgba(107, 36, 43, 0.04) 0%, transparent 38%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .mountain-bg {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 150px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.07;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slide.active .mountain-bg {
+      transform: translateY(0);
+    }
+
+    .slide > *:not(.mountain-bg) {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Motion Stagger Animations */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(33, 110, 57, 0.45);
+      }
+      50% {
+        transform: scale(1.15);
+        box-shadow: 0 0 0 8px rgba(33, 110, 57, 0);
+      }
+    }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .slide.active .anim {
+      animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .slide.active .d1 { animation-delay: 0.06s; }
+    .slide.active .d2 { animation-delay: 0.14s; }
+    .slide.active .d3 { animation-delay: 0.22s; }
+    .slide.active .d4 { animation-delay: 0.30s; }
+    .slide.active .d5 { animation-delay: 0.38s; }
+    .slide.active .d6 { animation-delay: 0.46s; }
+
+    /* Header & Footer */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .slide-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(107, 36, 43, 0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .slide-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    /* Typography */
+    h1.hero-title {
+      font-size: 56px;
+      line-height: 1.04;
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      color: var(--text-primary);
+    }
+
+    h2.slide-title {
+      font-size: 36px;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .slide-sub {
+      font-size: 16px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .accent-text {
+      color: var(--accent);
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 8px 24px rgba(29, 25, 26, 0.04);
+    }
+
+    .card-blush {
+      background: var(--bg-blush);
+      border: 1px solid rgba(107, 36, 43, 0.14);
+      border-radius: 16px;
+      padding: 22px 24px;
+    }
+
+    .card-accent {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 14px 32px rgba(107, 36, 43, 0.22);
+    }
+
+    .kpi-num {
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: var(--accent);
+      line-height: 1.05;
+      margin-bottom: 6px;
+    }
+
+    .card-accent .kpi-num {
+      color: #FFFFFF;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .card-accent .card-title {
+      color: #FFFFFF;
+    }
+
+    .card-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .card-accent .card-desc {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-safe { background: var(--safe-bg); color: var(--safe-fg); }
+    .badge-caution { background: var(--caution-bg); color: var(--caution-fg); }
+    .badge-scam { background: var(--scam-bg); color: var(--scam-fg); }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--safe-fg);
+      display: inline-block;
+      animation: pulseDot 2s infinite;
+    }
+
+    /* Slide 1 Specific */
+    .hero-wrap {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 36px;
+      align-items: center;
+      my: auto;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 7px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .hero-lead {
+      font-size: 20px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      margin-top: 16px;
+      max-width: 640px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 26px;
+    }
+
+    .meta-chip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .hero-preview {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 44px rgba(107, 36, 43, 0.10);
+      animation: floatSoft 4.5s ease-in-out infinite;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+
+    /* Slide 4 Flow */
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .flow-step {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Slide 5 Table */
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-surface);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .comp-table th {
+      background: var(--bg-blush);
+      color: var(--text-primary);
+      font-weight: 700;
+      text-align: left;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .comp-table td {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .comp-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .comp-table tr.highlight td {
+      background: var(--accent-soft);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Slide 7 CTA & QR */
+    .cta-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--accent);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 16px 28px;
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(107, 36, 43, 0.28);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .cta-btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-2px);
+    }
+
+    .qr-card {
+      background: #FFFFFF;
+      border: 2px solid var(--accent);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(107, 36, 43, 0.12);
+    }
+
+    .qr-box {
+      width: 210px;
+      height: 210px;
+      margin: 0 auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .team-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .team-pill {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Interactive HUD */
+    .hud {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(29, 25, 26, 0.86);
+      backdrop-filter: blur(10px);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .hud button {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    .hud button:hover {
+      background: var(--accent);
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      background: var(--accent);
+      z-index: 60;
+      transition: width 0.35s ease;
+    }
+
+    /* Print / PDF Export (1280x720 exact) */
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 1280px !important;
+        height: auto !important;
+        background: var(--bg-canvas) !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .hud, .progress-bar {
+        display: none !important;
+      }
+
+      .deck-viewport {
+        display: block !important;
+        width: 1280px !important;
+        height: auto !important;
+        background: none !important;
+      }
+
+      .deck-stage {
+        width: 1280px !important;
+        height: auto !important;
+        transform: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+      }
+
+      .slide {
+        position: relative !important;
+        inset: auto !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        animation: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .slide:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .anim, .hero-preview, .live-dot {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="deck-viewport">
+    <div class="deck-stage" id="deckStage">
+
+      <!-- SLIDE 1: TITLE -->
+      <section class="slide active" data-slide="1">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill">
+            <span class="brand-mark">V</span>
+            <span>VeriFlow</span>
+          </div>
+          <span class="slide-tag">Hack Bishkek 2026 • AI &amp; FinTech / Антифрод</span>
+        </div>
+
+        <div class="hero-wrap">
+          <div>
+            <div class="hero-kicker anim d2">
+              <span class="live-dot"></span>
+              <span>LIVE ПРОТОТИП • RUST + GEMINI AI</span>
+            </div>
+            <h1 class="hero-title anim d3">
+              Антифрод-щит для<br />
+              <span class="accent-text">онлайн-покупок</span><br />
+              в Кыргызстане
+            </h1>
+            <p class="hero-lead anim d4">
+              Мгновенная проверка магазинов, ссылок, продавцов в Instagram/Telegram и переписок до перевода предоплаты.
+            </p>
+            <div class="hero-meta anim d5">
+              <div class="meta-chip">Команда: <strong>VeriFlow</strong></div>
+              <div class="meta-chip">Стек: <strong>Rust (Axum) + Gemini + ML</strong></div>
+              <div class="meta-chip">Режим: <strong>Покупатель &amp; Продавец</strong></div>
+            </div>
+          </div>
+
+          <div class="hero-preview anim d4">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span style="font-weight:700; font-size:15px;">Скоринг в реальном времени</span>
+              <span class="badge badge-safe"><span class="live-dot"></span> Live API</span>
+            </div>
+            <div class="score-row">
+              <div>
+                <div style="font-weight:700; font-size:14px;">apple.com</div>
+                <div style="font-size:12px; color:var(--text-muted);">DNS • SSL • RDAP • Отзывы</div>
+              </div>
+              <span class="badge badge-safe">SAFE • 75/100</span>
+            </div>
+            <div class="score-row">
+              <div>
+                <div style="font-weight:700; font-size:14px;">w1ldberries-sale.xyz</div>
+                <div style="font-size:12px; color:var(--text-muted);">Тайпсквоттинг • Свежий домен</div>
+              </div>
+              <span class="badge badge-scam">SCAM • 18/100</span>
+            </div>
+            <div class="score-row">
+              <div>
+                <div style="font-weight:700; font-size:14px;">Скриншот переписки</div>
+                <div style="font-size:12px; color:var(--text-muted);">Gemini Vision OCR &amp; триггеры</div>
+              </div>
+              <span class="badge badge-caution">AI-анализ</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 1 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: PROBLEM -->
+      <section class="slide" data-slide="2">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">02 • Проблема</span>
+        </div>
+
+        <div>
+          <h2 class="slide-title anim d2">Почему покупатели в КР теряют деньги?</h2>
+          <p class="slide-sub anim d3">Социальная коммерция (Instagram, Telegram, WhatsApp) и фишинговые клоны растут быстрее, чем защита пользователей.</p>
+        </div>
+
+        <div class="grid-3 anim d4">
+          <div class="card">
+            <div class="kpi-num">01</div>
+            <div class="card-title">Фейк-магазины и клоны</div>
+            <p class="card-desc">Мошенники копируют известные бренды (тайпсквоттинг вроде <code>w1ldberries-sale.xyz</code>), собирают предоплату на карту/QR и исчезают.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num">02</div>
+            <div class="card-title">Скрытые профили соцсетей</div>
+            <p class="card-desc">Instagram и маркетплейсы закрывают профили от парсинга. Обычный пользователь не видит возраст аккаунта и реальные отзывы.</p>
+          </div>
+          <div class="card-accent">
+            <div class="kpi-num">03</div>
+            <div class="card-title">Двусторонний риск</div>
+            <p class="card-desc">Страдают не только покупатели, но и честные продавцы: высокий риск фрод-холдов эквайринга и чарджбэков (Friendly Fraud).</p>
+          </div>
+        </div>
+
+        <div class="card-blush anim d5" style="display:flex; align-items:center; justify-content:space-between; gap:20px;">
+          <div>
+            <strong style="color:var(--accent); font-size:15px;">Факт рынка:</strong>
+            <span style="font-size:14px; color:var(--text-secondary);"> Проверка вручную занимает 10–15 минут (WHOIS, поиск отзывов, анализ переписки) — 90% людей переводят деньги без проверки.</span>
+          </div>
+          <span class="badge badge-scam">Риск предоплаты</span>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 2 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: SOLUTION -->
+      <section class="slide" data-slide="3">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">03 • Решение</span>
+        </div>
+
+        <div>
+          <h2 class="slide-title anim d2">Единый скоринг доверия за 3 секунды</h2>
+          <p class="slide-sub anim d3">Гибридный движок на Rust объединяет сетевую разведку, парсинг отзывов и Gemini AI для двух ролей.</p>
+        </div>
+
+        <div class="grid-2 anim d4">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <span class="badge badge-safe">Режим Покупателя</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">B2C Защита</span>
+            </div>
+            <div class="card-title">Проверка до перевода денег</div>
+            <p class="card-desc">
+              • Анализ URL/домена: DNS, SSL-сертификат, RDAP/WHOIS возраст.<br />
+              • Детектор тайпсквоттинга и подозрительных TLD (<code>.xyz</code>, <code>.top</code>).<br />
+              • Live-парсинг отзывов и рейтинга магазина.<br />
+              • <strong>AI-разбор скриншота переписки</strong>: поиск фраз давления и фейк-чеков.
+            </p>
+          </div>
+
+          <div class="card-blush">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <span class="badge badge-caution">Режим Продавца</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">B2B Аудит</span>
+            </div>
+            <div class="card-title">Аудит площадки и эквайринга</div>
+            <p class="card-desc">
+              • Оценка риска блокировки эквайринга (проверка KYC, 3-DS, оферты).<br />
+              • Анализ трансграничного размещения сервера и доверия.<br />
+              • Прогноз риска возвратного фрода (Friendly Fraud).<br />
+              • Чек-лист рекомендаций для повышения конверсии магазина.
+            </p>
+          </div>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 3 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: HOW IT WORKS / TECH -->
+      <section class="slide" data-slide="4">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">04 • Как это работает</span>
+        </div>
+
+        <div>
+          <h2 class="slide-title anim d2">Архитектура: скорость Rust + интеллект Gemini</h2>
+          <p class="slide-sub anim d3">Никаких статичных заглушек — живой бэкенд на Render и фронтенд на GitHub Pages.</p>
+        </div>
+
+        <div class="flow-steps anim d4">
+          <div class="flow-step">
+            <div class="step-num">1</div>
+            <div class="card-title">Ввод данных</div>
+            <p class="card-desc">Пользователь вставляет ссылку на магазин, соцсеть или загружает скриншот переписки.</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">2</div>
+            <div class="card-title">Rust OSINT-ядро</div>
+            <p class="card-desc">Axum-сервер параллельно проверяет DNS, TLS, RDAP, геолокацию IP и парсит отзывы.</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">3</div>
+            <div class="card-title">ML + Gemini AI</div>
+            <p class="card-desc">Модель оценивает признаки фрода, а Gemini Vision разбирает скриншоты и контекст диалога.</p>
+          </div>
+          <div class="flow-step" style="border-color: var(--accent); background: var(--accent-soft);">
+            <div class="step-num">4</div>
+            <div class="card-title">Вердикт 0–100</div>
+            <p class="card-desc">Итоговый балл (<strong>SAFE / CAUTION / SCAM</strong>) с объяснением каждого фактора риска.</p>
+          </div>
+        </div>
+
+        <div class="grid-3 anim d5">
+          <div class="card" style="padding:14px 18px;">
+            <strong style="font-size:13px; color:var(--accent);">Backend:</strong>
+            <span style="font-size:13px; color:var(--text-secondary);"> Rust, Axum, Reqwest, Tokio (Render)</span>
+          </div>
+          <div class="card" style="padding:14px 18px;">
+            <strong style="font-size:13px; color:var(--accent);">AI &amp; Vision:</strong>
+            <span style="font-size:13px; color:var(--text-secondary);"> Gemini API + локальный ML-скоринг</span>
+          </div>
+          <div class="card" style="padding:14px 18px;">
+            <strong style="font-size:13px; color:var(--accent);">Frontend:</strong>
+            <span style="font-size:13px; color:var(--text-secondary);"> Vanilla JS, HTML5, CSS3 (GitHub Pages)</span>
+          </div>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 4 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: MARKET & COMPETITION -->
+      <section class="slide" data-slide="5">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">05 • Рынок и конкуренты</span>
+        </div>
+
+        <div>
+          <h2 class="slide-title anim d2">Почему VeriFlow выигрывает у аналогов</h2>
+          <p class="slide-sub anim d3">Фокус на локальной специфике СНГ/КР: соцсети, мессенджеры, переводы и двусторонний скоринг.</p>
+        </div>
+
+        <div class="anim d4">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Решение</th>
+                <th>Проверка доменов</th>
+                <th>Анализ переписок (AI)</th>
+                <th>Режим продавца</th>
+                <th>Локализация КР / СНГ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Обычный WHOIS / VirusTotal</strong></td>
+                <td>Только техника</td>
+                <td>Нет</td>
+                <td>Нет</td>
+                <td>Нет</td>
+              </tr>
+              <tr>
+                <td><strong>ScamAdviser / Trustpilot</strong></td>
+                <td>Да (глобально)</td>
+                <td>Нет</td>
+                <td>Нет</td>
+                <td>Слабая (нет соцсетей КР)</td>
+              </tr>
+              <tr class="highlight">
+                <td><strong>VeriFlow (наше решение)</strong></td>
+                <td><strong>DNS + SSL + RDAP + Отзывы</strong></td>
+                <td><strong>Да (Gemini Vision)</strong></td>
+                <td><strong>Да (KYC / Эквайринг)</strong></td>
+                <td><strong>Полная (Instagram/TG/КР)</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-3 anim d5">
+          <div class="card-blush" style="padding:16px 20px;">
+            <div style="font-weight:800; color:var(--accent); font-size:15px;">B2C (Freemium)</div>
+            <p class="card-desc" style="font-size:13px;">Бесплатные базовые проверки для покупателей + Pro-подписка на безлимитный AI-разбор.</p>
+          </div>
+          <div class="card-blush" style="padding:16px 20px;">
+            <div style="font-weight:800; color:var(--accent); font-size:15px;">B2B SaaS / API</div>
+            <p class="card-desc" style="font-size:13px;">Платный API для маркетплейсов, банков и платёжных шлюзов для пре-скоринга мерчантов.</p>
+          </div>
+          <div class="card-blush" style="padding:16px 20px;">
+            <div style="font-weight:800; color:var(--accent); font-size:15px;">Бейдж доверия</div>
+            <p class="card-desc" style="font-size:13px;">Верификация честных локальных магазинов в Instagram/Telegram с публичным рейтингом.</p>
+          </div>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 5 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: TRACTION & RESULTS -->
+      <section class="slide" data-slide="6">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">06 • Прогресс и результаты</span>
+        </div>
+
+        <div>
+          <h2 class="slide-title anim d2">Работающий прототип в продакшене</h2>
+          <p class="slide-sub anim d3">Сервис задеплоен, протестирован на реальных кейсах и готов к живой демонстрации прямо сейчас.</p>
+        </div>
+
+        <div class="grid-4 anim d4">
+          <div class="card">
+            <div class="kpi-num">100%</div>
+            <div class="card-title">Live Backend</div>
+            <p class="card-desc">Rust-сервер работает на Render с активным Gemini API и ML-скорингом.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num">75/100</div>
+            <div class="card-title">Кейс: apple.com</div>
+            <p class="card-desc">Корректно подтверждён как <strong style="color:var(--safe-fg);">SAFE</strong> по DNS, SSL и репутации.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num">18/100</div>
+            <div class="card-title">Кейс: фишинг</div>
+            <p class="card-desc"><code>w1ldberries-sale.xyz</code> выявлен как <strong style="color:var(--scam-fg);">SCAM</strong> за секунды.</p>
+          </div>
+          <div class="card-accent">
+            <div class="kpi-num">2 в 1</div>
+            <div class="card-title">Два режима</div>
+            <p class="card-desc">Полностью рабочие сценарии для Покупателя и Продавца.</p>
+          </div>
+        </div>
+
+        <div class="card anim d5" style="display:flex; align-items:center; justify-content:space-between; gap:20px;">
+          <div>
+            <div style="font-weight:700; font-size:15px; margin-bottom:4px;">Дорожная карта после Hack Bishkek 2026</div>
+            <div style="font-size:14px; color:var(--text-secondary);">
+              1) Telegram-бот для быстрой пересылки ссылок • 2) Расширение для браузера • 3) Интеграция с локальными банками и QR-оплатой.
+            </div>
+          </div>
+          <span class="badge badge-safe"><span class="live-dot"></span> Ready for Demo</span>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>VeriFlow • Hack Bishkek 2026</span>
+          <span>Слайд 6 / 7</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: CTA + QR + TEAM -->
+      <section class="slide" data-slide="7">
+        <svg class="mountain-bg" viewBox="0 0 1280 150" preserveAspectRatio="none">
+          <path fill="#6B242B" d="M0,150 L0,115 L140,60 L270,108 L430,38 L600,98 L770,25 L940,95 L1110,45 L1280,102 L1280,150 Z" />
+        </svg>
+
+        <div class="slide-top anim d1">
+          <div class="brand-pill"><span class="brand-mark">V</span><span>VeriFlow</span></div>
+          <span class="slide-tag">07 • Живое демо и команда</span>
+        </div>
+
+        <div class="cta-grid">
+          <div>
+            <h2 class="hero-title anim d2" style="font-size:44px;">
+              Протестируйте <span class="accent-text">VeriFlow</span><br />прямо сейчас
+            </h2>
+            <p class="slide-sub anim d3" style="margin: 14px 0 24px;">
+              Нажмите на кнопку ниже или отсканируйте QR-код, чтобы открыть живой сайт и проверить любой магазин.
+            </p>
+
+            <div class="anim d4" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+              <a class="cta-btn" href="https://cilanim.github.io/veriflow-rust/" target="_blank" rel="noopener">
+                <span>Открыть сайт VeriFlow</span>
+                <span>→</span>
+              </a>
+              <a href="https://github.com/CilaNim/veriflow-rust" target="_blank" rel="noopener" style="color:var(--accent); font-weight:700; font-size:14px; text-decoration:none; border-bottom:1px solid var(--accent); padding-bottom:2px;">
+                GitHub: CilaNim/veriflow-rust
+              </a>
+            </div>
+
+            <div class="anim d5" style="margin-top:26px;">
+              <div style="font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Команда VeriFlow:</div>
+              <div class="team-row">
+                <span class="team-pill">Жанара (@batinmaster) — PM</span>
+                <span class="team-pill">Сальма (@salma_nazar) — UI/UX</span>
+                <span class="team-pill">Бегимай (@loatheoncyrillic) — Pitcher</span>
+                <span class="team-pill">Бибол (@CiLaNiM) — Frontend</span>
+                <span class="team-pill">Суля (@k_d_r_v) — Backend</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="qr-card anim d4">
+            <div class="qr-box">
+              <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="320" height="320" viewBox="0 0 29 29">
+	<!-- Created with https://api.qrserver.com (QR Code API, see goQR.me/api for information) -->
+	<title>QR Code</title>
+	<desc>https://cilanim.github.io/veriflow-rust/</desc>
+	<rect style="fill:rgb(255, 255, 255);fill-opacity:1" x="0" y="0" width="29" height="29" />
+	<g id="elements">
+		<path style="fill:rgb(107, 36, 43)" d="M 0,0 l 1,0 0,1 -1,0 z M 1,0 l 1,0 0,1 -1,0 z M 2,0 l 1,0 0,1 -1,0 z M 3,0 l 1,0 0,1 -1,0 z M 4,0 l 1,0 0,1 -1,0 z M 5,0 l 1,0 0,1 -1,0 z M 6,0 l 1,0 0,1 -1,0 z M 10,0 l 1,0 0,1 -1,0 z M 12,0 l 1,0 0,1 -1,0 z M 14,0 l 1,0 0,1 -1,0 z M 16,0 l 1,0 0,1 -1,0 z M 17,0 l 1,0 0,1 -1,0 z M 18,0 l 1,0 0,1 -1,0 z M 19,0 l 1,0 0,1 -1,0 z M 22,0 l 1,0 0,1 -1,0 z M 23,0 l 1,0 0,1 -1,0 z M 24,0 l 1,0 0,1 -1,0 z M 25,0 l 1,0 0,1 -1,0 z M 26,0 l 1,0 0,1 -1,0 z M 27,0 l 1,0 0,1 -1,0 z M 28,0 l 1,0 0,1 -1,0 z M 0,1 l 1,0 0,1 -1,0 z M 6,1 l 1,0 0,1 -1,0 z M 8,1 l 1,0 0,1 -1,0 z M 10,1 l 1,0 0,1 -1,0 z M 14,1 l 1,0 0,1 -1,0 z M 15,1 l 1,0 0,1 -1,0 z M 17,1 l 1,0 0,1 -1,0 z M 22,1 l 1,0 0,1 -1,0 z M 28,1 l 1,0 0,1 -1,0 z M 0,2 l 1,0 0,1 -1,0 z M 2,2 l 1,0 0,1 -1,0 z M 3,2 l 1,0 0,1 -1,0 z M 4,2 l 1,0 0,1 -1,0 z M 6,2 l 1,0 0,1 -1,0 z M 12,2 l 1,0 0,1 -1,0 z M 14,2 l 1,0 0,1 -1,0 z M 18,2 l 1,0 0,1 -1,0 z M 19,2 l 1,0 0,1 -1,0 z M 22,2 l 1,0 0,1 -1,0 z M 24,2 l 1,0 0,1 -1,0 z M 25,2 l 1,0 0,1 -1,0 z M 26,2 l 1,0 0,1 -1,0 z M 28,2 l 1,0 0,1 -1,0 z M 0,3 l 1,0 0,1 -1,0 z M 2,3 l 1,0 0,1 -1,0 z M 3,3 l 1,0 0,1 -1,0 z M 4,3 l 1,0 0,1 -1,0 z M 6,3 l 1,0 0,1 -1,0 z M 8,3 l 1,0 0,1 -1,0 z M 9,3 l 1,0 0,1 -1,0 z M 10,3 l 1,0 0,1 -1,0 z M 12,3 l 1,0 0,1 -1,0 z M 13,3 l 1,0 0,1 -1,0 z M 14,3 l 1,0 0,1 -1,0 z M 15,3 l 1,0 0,1 -1,0 z M 16,3 l 1,0 0,1 -1,0 z M 17,3 l 1,0 0,1 -1,0 z M 22,3 l 1,0 0,1 -1,0 z M 24,3 l 1,0 0,1 -1,0 z M 25,3 l 1,0 0,1 -1,0 z M 26,3 l 1,0 0,1 -1,0 z M 28,3 l 1,0 0,1 -1,0 z M 0,4 l 1,0 0,1 -1,0 z M 2,4 l 1,0 0,1 -1,0 z M 3,4 l 1,0 0,1 -1,0 z M 4,4 l 1,0 0,1 -1,0 z M 6,4 l 1,0 0,1 -1,0 z M 9,4 l 1,0 0,1 -1,0 z M 14,4 l 1,0 0,1 -1,0 z M 16,4 l 1,0 0,1 -1,0 z M 17,4 l 1,0 0,1 -1,0 z M 18,4 l 1,0 0,1 -1,0 z M 19,4 l 1,0 0,1 -1,0 z M 20,4 l 1,0 0,1 -1,0 z M 22,4 l 1,0 0,1 -1,0 z M 24,4 l 1,0 0,1 -1,0 z M 25,4 l 1,0 0,1 -1,0 z M 26,4 l 1,0 0,1 -1,0 z M 28,4 l 1,0 0,1 -1,0 z M 0,5 l 1,0 0,1 -1,0 z M 6,5 l 1,0 0,1 -1,0 z M 8,5 l 1,0 0,1 -1,0 z M 9,5 l 1,0 0,1 -1,0 z M 11,5 l 1,0 0,1 -1,0 z M 12,5 l 1,0 0,1 -1,0 z M 13,5 l 1,0 0,1 -1,0 z M 15,5 l 1,0 0,1 -1,0 z M 16,5 l 1,0 0,1 -1,0 z M 18,5 l 1,0 0,1 -1,0 z M 20,5 l 1,0 0,1 -1,0 z M 22,5 l 1,0 0,1 -1,0 z M 28,5 l 1,0 0,1 -1,0 z M 0,6 l 1,0 0,1 -1,0 z M 1,6 l 1,0 0,1 -1,0 z M 2,6 l 1,0 0,1 -1,0 z M 3,6 l 1,0 0,1 -1,0 z M 4,6 l 1,0 0,1 -1,0 z M 5,6 l 1,0 0,1 -1,0 z M 6,6 l 1,0 0,1 -1,0 z M 8,6 l 1,0 0,1 -1,0 z M 10,6 l 1,0 0,1 -1,0 z M 12,6 l 1,0 0,1 -1,0 z M 14,6 l 1,0 0,1 -1,0 z M 16,6 l 1,0 0,1 -1,0 z M 18,6 l 1,0 0,1 -1,0 z M 20,6 l 1,0 0,1 -1,0 z M 22,6 l 1,0 0,1 -1,0 z M 23,6 l 1,0 0,1 -1,0 z M 24,6 l 1,0 0,1 -1,0 z M 25,6 l 1,0 0,1 -1,0 z M 26,6 l 1,0 0,1 -1,0 z M 27,6 l 1,0 0,1 -1,0 z M 28,6 l 1,0 0,1 -1,0 z M 9,7 l 1,0 0,1 -1,0 z M 10,7 l 1,0 0,1 -1,0 z M 11,7 l 1,0 0,1 -1,0 z M 14,7 l 1,0 0,1 -1,0 z M 15,7 l 1,0 0,1 -1,0 z M 16,7 l 1,0 0,1 -1,0 z M 20,7 l 1,0 0,1 -1,0 z M 0,8 l 1,0 0,1 -1,0 z M 1,8 l 1,0 0,1 -1,0 z M 2,8 l 1,0 0,1 -1,0 z M 3,8 l 1,0 0,1 -1,0 z M 4,8 l 1,0 0,1 -1,0 z M 6,8 l 1,0 0,1 -1,0 z M 7,8 l 1,0 0,1 -1,0 z M 8,8 l 1,0 0,1 -1,0 z M 9,8 l 1,0 0,1 -1,0 z M 11,8 l 1,0 0,1 -1,0 z M 13,8 l 1,0 0,1 -1,0 z M 14,8 l 1,0 0,1 -1,0 z M 17,8 l 1,0 0,1 -1,0 z M 20,8 l 1,0 0,1 -1,0 z M 21,8 l 1,0 0,1 -1,0 z M 23,8 l 1,0 0,1 -1,0 z M 25,8 l 1,0 0,1 -1,0 z M 27,8 l 1,0 0,1 -1,0 z M 0,9 l 1,0 0,1 -1,0 z M 1,9 l 1,0 0,1 -1,0 z M 2,9 l 1,0 0,1 -1,0 z M 3,9 l 1,0 0,1 -1,0 z M 8,9 l 1,0 0,1 -1,0 z M 10,9 l 1,0 0,1 -1,0 z M 12,9 l 1,0 0,1 -1,0 z M 14,9 l 1,0 0,1 -1,0 z M 17,9 l 1,0 0,1 -1,0 z M 18,9 l 1,0 0,1 -1,0 z M 19,9 l 1,0 0,1 -1,0 z M 20,9 l 1,0 0,1 -1,0 z M 21,9 l 1,0 0,1 -1,0 z M 22,9 l 1,0 0,1 -1,0 z M 23,9 l 1,0 0,1 -1,0 z M 24,9 l 1,0 0,1 -1,0 z M 28,9 l 1,0 0,1 -1,0 z M 1,10 l 1,0 0,1 -1,0 z M 2,10 l 1,0 0,1 -1,0 z M 3,10 l 1,0 0,1 -1,0 z M 4,10 l 1,0 0,1 -1,0 z M 6,10 l 1,0 0,1 -1,0 z M 7,10 l 1,0 0,1 -1,0 z M 8,10 l 1,0 0,1 -1,0 z M 10,10 l 1,0 0,1 -1,0 z M 14,10 l 1,0 0,1 -1,0 z M 15,10 l 1,0 0,1 -1,0 z M 16,10 l 1,0 0,1 -1,0 z M 17,10 l 1,0 0,1 -1,0 z M 22,10 l 1,0 0,1 -1,0 z M 23,10 l 1,0 0,1 -1,0 z M 24,10 l 1,0 0,1 -1,0 z M 0,11 l 1,0 0,1 -1,0 z M 3,11 l 1,0 0,1 -1,0 z M 7,11 l 1,0 0,1 -1,0 z M 12,11 l 1,0 0,1 -1,0 z M 16,11 l 1,0 0,1 -1,0 z M 21,11 l 1,0 0,1 -1,0 z M 22,11 l 1,0 0,1 -1,0 z M 24,11 l 1,0 0,1 -1,0 z M 25,11 l 1,0 0,1 -1,0 z M 27,11 l 1,0 0,1 -1,0 z M 1,12 l 1,0 0,1 -1,0 z M 2,12 l 1,0 0,1 -1,0 z M 4,12 l 1,0 0,1 -1,0 z M 6,12 l 1,0 0,1 -1,0 z M 7,12 l 1,0 0,1 -1,0 z M 9,12 l 1,0 0,1 -1,0 z M 10,12 l 1,0 0,1 -1,0 z M 12,12 l 1,0 0,1 -1,0 z M 13,12 l 1,0 0,1 -1,0 z M 15,12 l 1,0 0,1 -1,0 z M 16,12 l 1,0 0,1 -1,0 z M 17,12 l 1,0 0,1 -1,0 z M 18,12 l 1,0 0,1 -1,0 z M 19,12 l 1,0 0,1 -1,0 z M 25,12 l 1,0 0,1 -1,0 z M 26,12 l 1,0 0,1 -1,0 z M 0,13 l 1,0 0,1 -1,0 z M 4,13 l 1,0 0,1 -1,0 z M 13,13 l 1,0 0,1 -1,0 z M 16,13 l 1,0 0,1 -1,0 z M 17,13 l 1,0 0,1 -1,0 z M 18,13 l 1,0 0,1 -1,0 z M 19,13 l 1,0 0,1 -1,0 z M 20,13 l 1,0 0,1 -1,0 z M 21,13 l 1,0 0,1 -1,0 z M 22,13 l 1,0 0,1 -1,0 z M 23,13 l 1,0 0,1 -1,0 z M 24,13 l 1,0 0,1 -1,0 z M 28,13 l 1,0 0,1 -1,0 z M 0,14 l 1,0 0,1 -1,0 z M 1,14 l 1,0 0,1 -1,0 z M 2,14 l 1,0 0,1 -1,0 z M 4,14 l 1,0 0,1 -1,0 z M 6,14 l 1,0 0,1 -1,0 z M 11,14 l 1,0 0,1 -1,0 z M 12,14 l 1,0 0,1 -1,0 z M 13,14 l 1,0 0,1 -1,0 z M 14,14 l 1,0 0,1 -1,0 z M 15,14 l 1,0 0,1 -1,0 z M 16,14 l 1,0 0,1 -1,0 z M 17,14 l 1,0 0,1 -1,0 z M 21,14 l 1,0 0,1 -1,0 z M 22,14 l 1,0 0,1 -1,0 z M 24,14 l 1,0 0,1 -1,0 z M 25,14 l 1,0 0,1 -1,0 z M 26,14 l 1,0 0,1 -1,0 z M 0,15 l 1,0 0,1 -1,0 z M 1,15 l 1,0 0,1 -1,0 z M 7,15 l 1,0 0,1 -1,0 z M 8,15 l 1,0 0,1 -1,0 z M 9,15 l 1,0 0,1 -1,0 z M 10,15 l 1,0 0,1 -1,0 z M 11,15 l 1,0 0,1 -1,0 z M 14,15 l 1,0 0,1 -1,0 z M 16,15 l 1,0 0,1 -1,0 z M 20,15 l 1,0 0,1 -1,0 z M 23,15 l 1,0 0,1 -1,0 z M 27,15 l 1,0 0,1 -1,0 z M 0,16 l 1,0 0,1 -1,0 z M 1,16 l 1,0 0,1 -1,0 z M 2,16 l 1,0 0,1 -1,0 z M 3,16 l 1,0 0,1 -1,0 z M 4,16 l 1,0 0,1 -1,0 z M 5,16 l 1,0 0,1 -1,0 z M 6,16 l 1,0 0,1 -1,0 z M 7,16 l 1,0 0,1 -1,0 z M 9,16 l 1,0 0,1 -1,0 z M 10,16 l 1,0 0,1 -1,0 z M 11,16 l 1,0 0,1 -1,0 z M 17,16 l 1,0 0,1 -1,0 z M 20,16 l 1,0 0,1 -1,0 z M 25,16 l 1,0 0,1 -1,0 z M 26,16 l 1,0 0,1 -1,0 z M 0,17 l 1,0 0,1 -1,0 z M 1,17 l 1,0 0,1 -1,0 z M 3,17 l 1,0 0,1 -1,0 z M 4,17 l 1,0 0,1 -1,0 z M 12,17 l 1,0 0,1 -1,0 z M 13,17 l 1,0 0,1 -1,0 z M 16,17 l 1,0 0,1 -1,0 z M 19,17 l 1,0 0,1 -1,0 z M 20,17 l 1,0 0,1 -1,0 z M 21,17 l 1,0 0,1 -1,0 z M 22,17 l 1,0 0,1 -1,0 z M 23,17 l 1,0 0,1 -1,0 z M 24,17 l 1,0 0,1 -1,0 z M 26,17 l 1,0 0,1 -1,0 z M 28,17 l 1,0 0,1 -1,0 z M 0,18 l 1,0 0,1 -1,0 z M 2,18 l 1,0 0,1 -1,0 z M 4,18 l 1,0 0,1 -1,0 z M 6,18 l 1,0 0,1 -1,0 z M 9,18 l 1,0 0,1 -1,0 z M 10,18 l 1,0 0,1 -1,0 z M 13,18 l 1,0 0,1 -1,0 z M 14,18 l 1,0 0,1 -1,0 z M 15,18 l 1,0 0,1 -1,0 z M 17,18 l 1,0 0,1 -1,0 z M 20,18 l 1,0 0,1 -1,0 z M 22,18 l 1,0 0,1 -1,0 z M 23,18 l 1,0 0,1 -1,0 z M 24,18 l 1,0 0,1 -1,0 z M 26,18 l 1,0 0,1 -1,0 z M 0,19 l 1,0 0,1 -1,0 z M 2,19 l 1,0 0,1 -1,0 z M 4,19 l 1,0 0,1 -1,0 z M 9,19 l 1,0 0,1 -1,0 z M 12,19 l 1,0 0,1 -1,0 z M 13,19 l 1,0 0,1 -1,0 z M 15,19 l 1,0 0,1 -1,0 z M 16,19 l 1,0 0,1 -1,0 z M 18,19 l 1,0 0,1 -1,0 z M 27,19 l 1,0 0,1 -1,0 z M 0,20 l 1,0 0,1 -1,0 z M 4,20 l 1,0 0,1 -1,0 z M 6,20 l 1,0 0,1 -1,0 z M 7,20 l 1,0 0,1 -1,0 z M 9,20 l 1,0 0,1 -1,0 z M 12,20 l 1,0 0,1 -1,0 z M 14,20 l 1,0 0,1 -1,0 z M 17,20 l 1,0 0,1 -1,0 z M 19,20 l 1,0 0,1 -1,0 z M 20,20 l 1,0 0,1 -1,0 z M 21,20 l 1,0 0,1 -1,0 z M 22,20 l 1,0 0,1 -1,0 z M 23,20 l 1,0 0,1 -1,0 z M 24,20 l 1,0 0,1 -1,0 z M 26,20 l 1,0 0,1 -1,0 z M 27,20 l 1,0 0,1 -1,0 z M 28,20 l 1,0 0,1 -1,0 z M 8,21 l 1,0 0,1 -1,0 z M 10,21 l 1,0 0,1 -1,0 z M 16,21 l 1,0 0,1 -1,0 z M 18,21 l 1,0 0,1 -1,0 z M 20,21 l 1,0 0,1 -1,0 z M 24,21 l 1,0 0,1 -1,0 z M 25,21 l 1,0 0,1 -1,0 z M 26,21 l 1,0 0,1 -1,0 z M 27,21 l 1,0 0,1 -1,0 z M 28,21 l 1,0 0,1 -1,0 z M 0,22 l 1,0 0,1 -1,0 z M 1,22 l 1,0 0,1 -1,0 z M 2,22 l 1,0 0,1 -1,0 z M 3,22 l 1,0 0,1 -1,0 z M 4,22 l 1,0 0,1 -1,0 z M 5,22 l 1,0 0,1 -1,0 z M 6,22 l 1,0 0,1 -1,0 z M 8,22 l 1,0 0,1 -1,0 z M 11,22 l 1,0 0,1 -1,0 z M 12,22 l 1,0 0,1 -1,0 z M 15,22 l 1,0 0,1 -1,0 z M 19,22 l 1,0 0,1 -1,0 z M 20,22 l 1,0 0,1 -1,0 z M 22,22 l 1,0 0,1 -1,0 z M 24,22 l 1,0 0,1 -1,0 z M 25,22 l 1,0 0,1 -1,0 z M 26,22 l 1,0 0,1 -1,0 z M 0,23 l 1,0 0,1 -1,0 z M 6,23 l 1,0 0,1 -1,0 z M 9,23 l 1,0 0,1 -1,0 z M 11,23 l 1,0 0,1 -1,0 z M 14,23 l 1,0 0,1 -1,0 z M 16,23 l 1,0 0,1 -1,0 z M 19,23 l 1,0 0,1 -1,0 z M 20,23 l 1,0 0,1 -1,0 z M 24,23 l 1,0 0,1 -1,0 z M 27,23 l 1,0 0,1 -1,0 z M 0,24 l 1,0 0,1 -1,0 z M 2,24 l 1,0 0,1 -1,0 z M 3,24 l 1,0 0,1 -1,0 z M 4,24 l 1,0 0,1 -1,0 z M 6,24 l 1,0 0,1 -1,0 z M 8,24 l 1,0 0,1 -1,0 z M 9,24 l 1,0 0,1 -1,0 z M 10,24 l 1,0 0,1 -1,0 z M 11,24 l 1,0 0,1 -1,0 z M 15,24 l 1,0 0,1 -1,0 z M 17,24 l 1,0 0,1 -1,0 z M 20,24 l 1,0 0,1 -1,0 z M 21,24 l 1,0 0,1 -1,0 z M 22,24 l 1,0 0,1 -1,0 z M 23,24 l 1,0 0,1 -1,0 z M 24,24 l 1,0 0,1 -1,0 z M 26,24 l 1,0 0,1 -1,0 z M 27,24 l 1,0 0,1 -1,0 z M 28,24 l 1,0 0,1 -1,0 z M 0,25 l 1,0 0,1 -1,0 z M 2,25 l 1,0 0,1 -1,0 z M 3,25 l 1,0 0,1 -1,0 z M 4,25 l 1,0 0,1 -1,0 z M 6,25 l 1,0 0,1 -1,0 z M 8,25 l 1,0 0,1 -1,0 z M 10,25 l 1,0 0,1 -1,0 z M 12,25 l 1,0 0,1 -1,0 z M 13,25 l 1,0 0,1 -1,0 z M 14,25 l 1,0 0,1 -1,0 z M 16,25 l 1,0 0,1 -1,0 z M 19,25 l 1,0 0,1 -1,0 z M 20,25 l 1,0 0,1 -1,0 z M 21,25 l 1,0 0,1 -1,0 z M 25,25 l 1,0 0,1 -1,0 z M 26,25 l 1,0 0,1 -1,0 z M 27,25 l 1,0 0,1 -1,0 z M 28,25 l 1,0 0,1 -1,0 z M 0,26 l 1,0 0,1 -1,0 z M 2,26 l 1,0 0,1 -1,0 z M 3,26 l 1,0 0,1 -1,0 z M 4,26 l 1,0 0,1 -1,0 z M 6,26 l 1,0 0,1 -1,0 z M 8,26 l 1,0 0,1 -1,0 z M 9,26 l 1,0 0,1 -1,0 z M 13,26 l 1,0 0,1 -1,0 z M 14,26 l 1,0 0,1 -1,0 z M 15,26 l 1,0 0,1 -1,0 z M 16,26 l 1,0 0,1 -1,0 z M 17,26 l 1,0 0,1 -1,0 z M 18,26 l 1,0 0,1 -1,0 z M 19,26 l 1,0 0,1 -1,0 z M 21,26 l 1,0 0,1 -1,0 z M 22,26 l 1,0 0,1 -1,0 z M 23,26 l 1,0 0,1 -1,0 z M 24,26 l 1,0 0,1 -1,0 z M 25,26 l 1,0 0,1 -1,0 z M 26,26 l 1,0 0,1 -1,0 z M 27,26 l 1,0 0,1 -1,0 z M 0,27 l 1,0 0,1 -1,0 z M 6,27 l 1,0 0,1 -1,0 z M 8,27 l 1,0 0,1 -1,0 z M 9,27 l 1,0 0,1 -1,0 z M 10,27 l 1,0 0,1 -1,0 z M 12,27 l 1,0 0,1 -1,0 z M 13,27 l 1,0 0,1 -1,0 z M 15,27 l 1,0 0,1 -1,0 z M 18,27 l 1,0 0,1 -1,0 z M 20,27 l 1,0 0,1 -1,0 z M 22,27 l 1,0 0,1 -1,0 z M 23,27 l 1,0 0,1 -1,0 z M 25,27 l 1,0 0,1 -1,0 z M 27,27 l 1,0 0,1 -1,0 z M 0,28 l 1,0 0,1 -1,0 z M 1,28 l 1,0 0,1 -1,0 z M 2,28 l 1,0 0,1 -1,0 z M 3,28 l 1,0 0,1 -1,0 z M 4,28 l 1,0 0,1 -1,0 z M 5,28 l 1,0 0,1 -1,0 z M 6,28 l 1,0 0,1 -1,0 z M 8,28 l 1,0 0,1 -1,0 z M 9,28 l 1,0 0,1 -1,0 z M 12,28 l 1,0 0,1 -1,0 z M 14,28 l 1,0 0,1 -1,0 z M 17,28 l 1,0 0,1 -1,0 z M 19,28 l 1,0 0,1 -1,0 z M 21,28 l 1,0 0,1 -1,0 z M 22,28 l 1,0 0,1 -1,0 z M 24,28 l 1,0 0,1 -1,0 z M 26,28 l 1,0 0,1 -1,0 z " />
+	</g>
+</svg>
+
+            </div>
+            <div style="font-weight:800; font-size:16px; color:var(--accent); margin-bottom:4px;">Сканируйте для Live Demo</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">
+              cilanim.github.io/veriflow-rust
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-foot anim d6">
+          <span>Спасибо за внимание! • Hack Bishkek 2026</span>
+          <span>Слайд 7 / 7</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="hud">
+    <button id="prevBtn" title="Предыдущий слайд (←)">← Назад</button>
+    <span id="slideCounter">1 / 7</span>
+    <button id="nextBtn" title="Следующий слайд (→)">Вперёд →</button>
+    <button id="fsBtn" title="Полный экран (F)">⛶ Экран</button>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const stage = document.getElementById('deckStage');
+      const counter = document.getElementById('slideCounter');
+      const progress = document.getElementById('progressBar');
+      let current = 0;
+
+      function fitStage() {
+        const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720) * 0.96;
+        stage.style.transform = `scale(${scale})`;
+      }
+
+      function showSlide(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        counter.textContent = `${current + 1} / ${slides.length}`;
+        progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', () => showSlide(current - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => showSlide(current + 1));
+      document.getElementById('fsBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          showSlide(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(current - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          document.getElementById('fsBtn').click();
+        }
+      });
+
+      window.addEventListener('resize', fitStage);
+      fitStage();
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>
+
