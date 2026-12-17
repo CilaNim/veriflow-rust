@@ -81,6 +81,12 @@ pub fn score_dual_url_check(
         _ => 0.0,
     };
 
+    let has_real_age = req.account_age_days.is_some() || inspected.domain_age_days.is_some();
+    let has_real_reviews = req.review_count.is_some()
+        || inspected.detected_reviews.is_some()
+        || inspected.detected_followers.is_some();
+    let has_real_rating = req.rating.is_some() || inspected.detected_rating.is_some();
+
     let account_age_days = req
         .account_age_days
         .or(inspected.domain_age_days)
@@ -90,7 +96,7 @@ pub fn score_dual_url_check(
             } else if inspected.fetch_status == "UNREACHABLE" {
                 7
             } else if is_limited {
-                30
+                180
             } else {
                 45
             }
@@ -106,6 +112,8 @@ pub fn score_dual_url_check(
                 40
             } else if inspected.has_legal_entity_signals {
                 18
+            } else if is_limited {
+                15
             } else {
                 0
             }
@@ -122,6 +130,8 @@ pub fn score_dual_url_check(
                 4.4
             } else if inspected.fetch_status == "UNREACHABLE" {
                 2.0
+            } else if is_limited {
+                4.2
             } else {
                 3.5
             }
@@ -214,6 +224,22 @@ pub fn score_dual_url_check(
     };
 
     let (mut buyer_rule_score, mut buyer_risks) = evaluate_buyer_rules(&features, &resolved_req);
+
+    if is_limited {
+        // Do not show synthetic age/rating/review penalties when the platform blocked scraping.
+        let mut removed_impact = 0.0;
+        buyer_risks.retain(|r| {
+            let drop_age = r.code == "FRESH_SELLER_ACCOUNT" && !has_real_age;
+            let drop_rev = r.code == "LOW_OR_EMPTY_REVIEWS" && !has_real_reviews && !has_real_rating;
+            if drop_age || drop_rev {
+                removed_impact += r.impact;
+                false
+            } else {
+                true
+            }
+        });
+        buyer_rule_score = (buyer_rule_score - removed_impact).max(0.0);
+    }
 
     if inspected.threat_feed_match {
         let impact = 60.0;
