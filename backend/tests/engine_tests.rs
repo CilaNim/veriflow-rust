@@ -635,16 +635,16 @@ fn openphish_and_ai_evidence_escalate_to_scam() {
 
 #[test]
 fn gemini_endpoint_routes_vertex_express_and_ai_studio() {
-    let vertex_ep = gemini_endpoint_for_key("AQ.dummy_test_key", "gemini-2.5-flash-lite");
+    let aq_ep = gemini_endpoint_for_key("AQ.dummy_test_key", "gemini-3.5-flash-lite");
     assert_eq!(
-        vertex_ep,
-        "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent"
+        aq_ep,
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     );
 
-    let studio_ep = gemini_endpoint_for_key("AIzaDummyTestKey", "gemini-2.5-flash-lite");
+    let studio_ep = gemini_endpoint_for_key("AIzaDummyTestKey", "gemini-3.5-flash-lite");
     assert_eq!(
         studio_ep,
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     );
 }
 

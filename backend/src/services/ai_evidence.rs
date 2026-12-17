@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use crate::config::Config;
 use crate::models::ReasonItem;
 
-const GEMINI_TIMEOUT: Duration = Duration::from_secs(12);
+const GEMINI_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_BASE64_LEN: usize = 4_000_000;
 
 #[derive(Clone, Debug, Default)]
@@ -114,16 +114,10 @@ fn strip_data_url_prefix(raw: &str) -> &str {
     }
 }
 
-pub fn gemini_endpoint_for_key(api_key: &str, model: &str) -> String {
-    if api_key.trim().starts_with("AQ.") {
-        format!(
-            "https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
-        )
-    } else {
-        format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        )
-    }
+pub fn gemini_endpoint_for_key(_api_key: &str, model: &str) -> String {
+    format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -162,13 +156,13 @@ Return strict JSON: {{\"risk_score\":0-100,\"summary_ru\":\"short RU\",\"summary
         "contents": [{ "role": "user", "parts": parts }],
         "generationConfig": {
             "temperature": 0.1,
-            "maxOutputTokens": 360,
+            "maxOutputTokens": 450,
             "responseMimeType": "application/json"
         }
     });
 
     let mut candidates = vec![model.to_string()];
-    for fallback in ["gemini-2.0-flash-lite", "gemini-2.5-flash"] {
+    for fallback in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite"] {
         if !candidates.iter().any(|m| m == fallback) {
             candidates.push(fallback.to_string());
         }

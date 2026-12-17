@@ -54,7 +54,7 @@ impl Config {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "gemini-2.5-flash-lite".to_string());
+            .unwrap_or_else(|| "gemini-3.5-flash-lite".to_string());
         let community_store_path = env::var("COMMUNITY_STORE_PATH")
             .ok()
             .map(|s| s.trim().to_string())
