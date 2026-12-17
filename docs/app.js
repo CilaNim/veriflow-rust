@@ -25,6 +25,19 @@
     setMeta('meta[property="og:url"]', "content", "https://cilanim.github.io/veriflow-rust/");
   }
 
+  function lockAuthGate() {
+    const gate = document.getElementById("auth-gate");
+    const input = document.getElementById("auth-input");
+    const err = document.getElementById("auth-error");
+    if (!gate) return;
+    gate.classList.remove("is-unlocked");
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    if (err) err.hidden = true;
+  }
+
   function initAuthGate() {
     const gate = document.getElementById("auth-gate");
     if (!gate) return;
@@ -43,11 +56,6 @@
       return;
     }
 
-    if (sessionStorage.getItem(AUTH_SESSION_KEY) === "1") {
-      gate.classList.add("is-unlocked");
-      return;
-    }
-
     const form = document.getElementById("auth-form");
     const input = document.getElementById("auth-input");
     const err = document.getElementById("auth-error");
@@ -58,13 +66,20 @@
       const val = input.value || "";
       const hex = await sha256Hex(val);
       if (hex === AUTH_HASH) {
-        sessionStorage.setItem(AUTH_SESSION_KEY, "1");
         gate.classList.add("is-unlocked");
         if (err) err.hidden = true;
       } else {
         if (err) err.hidden = false;
         input.value = "";
         input.focus();
+      }
+    });
+
+    window.addEventListener("pagehide", lockAuthGate);
+    window.addEventListener("beforeunload", lockAuthGate);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        lockAuthGate();
       }
     });
   }
@@ -2889,6 +2904,7 @@
     document.getElementById("buyer-shell").classList.add("is-hidden");
     document.getElementById("seller-shell").classList.add("is-hidden");
     document.getElementById("role-gateway").classList.remove("is-hidden");
+    lockAuthGate();
   }
 
   function extractSharedTargetFromSearch(searchStr) {
