@@ -7,6 +7,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="VeriFlow" />
+  <meta name="author" content="VeriFlow Team — Hack Bishkek 2026" />
+  <meta name="copyright" content="VeriFlow (https://github.com/CilaNim/veriflow-rust)" />
+  <meta name="description" content="VeriFlow — AI-платформа проверки онлайн-магазинов, переписок и антифрода для покупателей и продавцов." />
+  <meta property="og:title" content="VeriFlow — Антифрод-платформа" />
+  <meta property="og:description" content="Проверка магазинов, ссылок и переписок до перевода предоплаты." />
+  <meta property="og:url" content="https://cilanim.github.io/veriflow-rust/" />
+  <link rel="canonical" href="https://cilanim.github.io/veriflow-rust/" />
   <title>VeriFlow — Платформа проверки сделок и антифрода</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -20,6 +27,23 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <!-- PASSWORD GATE & ANTI-THEFT OVERLAY -->
+  <div id="auth-gate" class="auth-gate" aria-modal="true" role="dialog">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-mark">V</span>
+        <span>VeriFlow</span>
+      </div>
+      <h2 id="auth-title" class="auth-title">Защищённый доступ</h2>
+      <p id="auth-desc" class="auth-desc">Введите пароль для доступа к платформе VeriFlow.</p>
+      <form id="auth-form" class="auth-form">
+        <input id="auth-input" type="password" class="auth-input" placeholder="Введите пароль..." autocomplete="current-password" required />
+        <button id="auth-submit" type="submit" class="auth-btn">Войти</button>
+      </form>
+      <p id="auth-error" class="auth-error" hidden>Неверный пароль. Попробуйте ещё раз.</p>
+    </div>
+  </div>
+
   <!-- MANDATORY ROLE GATEWAY (SHOWN ON EVERY NEW TAB / VISIT) -->
   <div id="role-gateway" class="gateway-screen">
     <div class="gateway-topbar">

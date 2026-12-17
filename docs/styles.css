@@ -2256,3 +2256,111 @@ body {
   border-color: var(--scam-bd);
   color: var(--scam-fg);
 }
+
+/* Password Gate Overlay */
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(250, 248, 247, 0.98);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.auth-gate.is-unlocked {
+  display: none;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: #FFFFFF;
+  border: 1px solid #EAE3E1;
+  border-radius: 18px;
+  padding: 28px 26px;
+  box-shadow: 0 20px 50px rgba(29, 25, 26, 0.10);
+  text-align: center;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 16px;
+  color: #6B242B;
+  margin-bottom: 14px;
+}
+
+.auth-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #6B242B;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+.auth-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #1D191A;
+  margin-bottom: 6px;
+}
+
+.auth-desc {
+  font-size: 14px;
+  color: #544D4F;
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #EAE3E1;
+  border-radius: 10px;
+  font-size: 15px;
+  outline: none;
+  background: #FAF8F7;
+  color: #1D191A;
+}
+
+.auth-input:focus {
+  border-color: #6B242B;
+  background: #FFFFFF;
+}
+
+.auth-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #6B242B;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-btn:hover {
+  background: #561C22;
+}
+
+.auth-error {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #B92D2D;
+}
