@@ -142,6 +142,35 @@
       background: #1D191A;
       max-height: 420px;
     }
+
+    .video-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .v-btn {
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .v-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -164,20 +193,66 @@
       <article class="video-card">
         <div class="video-label"><span>Видео 1</span></div>
         <video controls playsinline preload="metadata" src="./videos/demo-1.mp4"></video>
+        <div class="video-controls">
+          <button type="button" class="v-btn" data-action="play">▶ Воспроизвести</button>
+          <button type="button" class="v-btn" data-action="mute">🔊 Звук: Вкл</button>
+          <button type="button" class="v-btn" data-action="fullscreen">⛶ На весь экран</button>
+        </div>
       </article>
       <article class="video-card">
         <div class="video-label"><span>Видео 2</span></div>
         <video controls playsinline preload="metadata" src="./videos/demo-2.mp4"></video>
+        <div class="video-controls">
+          <button type="button" class="v-btn" data-action="play">▶ Воспроизвести</button>
+          <button type="button" class="v-btn" data-action="mute">🔊 Звук: Вкл</button>
+          <button type="button" class="v-btn" data-action="fullscreen">⛶ На весь экран</button>
+        </div>
       </article>
       <article class="video-card">
         <div class="video-label"><span>Видео 3</span></div>
         <video controls playsinline preload="metadata" src="./videos/demo-3.mp4"></video>
+        <div class="video-controls">
+          <button type="button" class="v-btn" data-action="play">▶ Воспроизвести</button>
+          <button type="button" class="v-btn" data-action="mute">🔊 Звук: Вкл</button>
+          <button type="button" class="v-btn" data-action="fullscreen">⛶ На весь экран</button>
+        </div>
       </article>
       <article class="video-card">
         <div class="video-label"><span>Видео 4</span></div>
         <video controls playsinline preload="metadata" src="./videos/demo-4.mp4"></video>
+        <div class="video-controls">
+          <button type="button" class="v-btn" data-action="play">▶ Воспроизвести</button>
+          <button type="button" class="v-btn" data-action="mute">🔊 Звук: Вкл</button>
+          <button type="button" class="v-btn" data-action="fullscreen">⛶ На весь экран</button>
+        </div>
       </article>
     </div>
   </div>
+  <script>
+    document.querySelectorAll('.video-card').forEach((card) => {
+      const video = card.querySelector('video');
+      const playBtn = card.querySelector('[data-action="play"]');
+      const muteBtn = card.querySelector('[data-action="mute"]');
+      const fsBtn = card.querySelector('[data-action="fullscreen"]');
+
+      playBtn.addEventListener('click', () => {
+        if (video.paused) video.play();
+        else video.pause();
+      });
+
+      video.addEventListener('play', () => { playBtn.textContent = '⏸ Пауза'; });
+      video.addEventListener('pause', () => { playBtn.textContent = '▶ Воспроизвести'; });
+
+      muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        muteBtn.textContent = video.muted ? '🔇 Звук: Выкл' : '🔊 Звук: Вкл';
+      });
+
+      fsBtn.addEventListener('click', () => {
+        if (video.requestFullscreen) video.requestFullscreen();
+        else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      });
+    });
+  </script>
 </body>
 </html>
