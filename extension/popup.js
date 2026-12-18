@@ -48,16 +48,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       scoreNum.textContent = `${score} / 100`;
 
       reasonsList.innerHTML = "";
-      const factors = data.buyer_risks || data.factors || data.reasons || data.risks || [];
-      factors.slice(0, 4).forEach((f) => {
+      const s = data.extracted_summary || {};
+      const metaItems = [];
+      if (s.registrable_domain || s.seller_name) metaItems.push(`Домен / продавец: ${s.registrable_domain || s.seller_name}`);
+      if (s.platform || data.platform) metaItems.push(`Площадка: ${s.platform || data.platform}`);
+      if (typeof s.is_https === "boolean") metaItems.push(`HTTPS: ${s.is_https ? "Да" : "Нет"}`);
+      if (s.domain_age_days != null) metaItems.push(`Возраст домена: ${s.domain_age_days} дн.`);
+      if (s.ip_country) metaItems.push(`Страна сервера: ${s.ip_country}`);
+      if (s.reviews_count != null || s.rating != null) {
+        metaItems.push(`Отзывы: ${s.reviews_count ?? 0}, рейтинг: ${s.rating ?? "—"}/5`);
+      }
+      if (metaItems.length > 0) {
+        const metaLi = document.createElement("li");
+        metaLi.style.background = "#F7EFF0";
+        metaLi.innerHTML = `<strong>Сводка по сайту</strong><div style="margin-top:4px;line-height:1.45;">${metaItems.join("<br>")}</div>`;
+        reasonsList.appendChild(metaLi);
+      }
+
+      const factors = [
+        ...(data.buyer_risks || data.factors || data.reasons || data.risks || []),
+        ...(data.seller_risks || [])
+      ];
+      factors.forEach((f) => {
         const li = document.createElement("li");
         if (typeof f === "string") {
           li.textContent = f;
         } else {
           const title = f.title_ru || f.title || f.title_en || f.code || "Фактор риска";
           const desc = f.description_ru || f.description || f.description_en || "";
+          const impact = f.impact != null ? ` (+${f.impact})` : "";
           const strong = document.createElement("strong");
-          strong.textContent = title;
+          strong.textContent = title + impact;
           li.appendChild(strong);
           if (desc) {
             const p = document.createElement("div");
