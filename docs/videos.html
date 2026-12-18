@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFlow — Видео-демо</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #FAF8F7;
+      --bg-surface: #FFFFFF;
+      --border: #EAE3E1;
+      --text-primary: #1D191A;
+      --text-secondary: #544D4F;
+      --accent: #6B242B;
+      --accent-soft: #F7EFF0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding: 28px 20px 60px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      background: #fff;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 15px;
+      margin-bottom: 26px;
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px;
+    }
+
+    @media (max-width: 780px) {
+      .video-grid {
+        grid-template-columns: 1fr;
+      }
+      h1 { font-size: 26px; }
+    }
+
+    .video-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(29, 25, 26, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .video-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      background: #1D191A;
+      max-height: 420px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <a href="./index.html" class="brand">
+        <span class="brand-mark">V</span>
+        <span>VeriFlow</span>
+      </a>
+      <div class="nav-actions">
+        <a href="./index.html" class="btn">← На главную</a>
+        <a href="./presentation.html" class="btn btn-primary">Презентация →</a>
+      </div>
+    </header>
+
+    <h1>Видео-демо VeriFlow</h1>
+    <p class="subtitle">Записи работы платформы и сценариев проверки в реальном времени.</p>
+
+    <div class="video-grid">
+      <article class="video-card">
+        <div class="video-label"><span>Видео 1</span></div>
+        <video controls playsinline preload="metadata" src="./videos/demo-1.mp4"></video>
+      </article>
+      <article class="video-card">
+        <div class="video-label"><span>Видео 2</span></div>
+        <video controls playsinline preload="metadata" src="./videos/demo-2.mp4"></video>
+      </article>
+      <article class="video-card">
+        <div class="video-label"><span>Видео 3</span></div>
+        <video controls playsinline preload="metadata" src="./videos/demo-3.mp4"></video>
+      </article>
+      <article class="video-card">
+        <div class="video-label"><span>Видео 4</span></div>
+        <video controls playsinline preload="metadata" src="./videos/demo-4.mp4"></video>
+      </article>
+    </div>
+  </div>
+</body>
+</html>
