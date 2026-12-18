@@ -51,7 +51,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       const factors = data.buyer_risks || data.factors || data.reasons || data.risks || [];
       factors.slice(0, 4).forEach((f) => {
         const li = document.createElement("li");
-        li.textContent = typeof f === "string" ? f : (f.title || f.description || JSON.stringify(f));
+        if (typeof f === "string") {
+          li.textContent = f;
+        } else {
+          const title = f.title_ru || f.title || f.title_en || f.code || "Фактор риска";
+          const desc = f.description_ru || f.description || f.description_en || "";
+          const strong = document.createElement("strong");
+          strong.textContent = title;
+          li.appendChild(strong);
+          if (desc) {
+            const p = document.createElement("div");
+            p.style.marginTop = "2px";
+            p.textContent = desc;
+            li.appendChild(p);
+          }
+        }
         reasonsList.appendChild(li);
       });
       if (reasonsList.children.length === 0) {
