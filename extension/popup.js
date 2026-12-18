@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: activeUrl })
+        body: JSON.stringify({ target_input: activeUrl })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
