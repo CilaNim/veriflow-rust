@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "VeriFlow — Антифрод-проверка сайтов",
+  "version": "1.0.0",
+  "description": "Мгновенная проверка текущего сайта на фишинг и надёжность через VeriFlow.",
+  "permissions": ["activeTab"],
+  "host_permissions": [
+    "https://veriflow-backend-rukq.onrender.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "128": "icon.png"
+    }
+  },
+  "icons": {
+    "128": "icon.png"
+  }
+}
