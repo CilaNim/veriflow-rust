@@ -1,91 +1,6 @@
 (function () {
   "use strict";
 
-  const AUTH_SESSION_KEY = "veriflow_docs_auth_ok";
-  const AUTH_HASH = "d1a0006506ca4f4faae1b1a2962702daef92e7db1a7e56d38c3c2b020b74ba9b";
-  const ALLOWED_HOSTS = new Set(["cilanim.github.io", "localhost", "127.0.0.1", ""]);
-
-  async function sha256Hex(str) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
-  function replaceMetadataOnTheft() {
-    document.title = "Protected Build — VeriFlow Original (cilanim.github.io/veriflow-rust)";
-    const setMeta = (selector, attr, val) => {
-      const el = document.querySelector(selector);
-      if (el) el.setAttribute(attr, val);
-    };
-    setMeta('meta[name="description"]', "content", "Unauthorized copy detected. Original VeriFlow: https://cilanim.github.io/veriflow-rust/");
-    setMeta('meta[name="author"]', "content", "VeriFlow Original — CilaNim/veriflow-rust");
-    setMeta('meta[property="og:title"]', "content", "Unauthorized Copy — VeriFlow Original");
-    setMeta('meta[property="og:description"]', "content", "Original project: https://cilanim.github.io/veriflow-rust/");
-    setMeta('meta[property="og:url"]', "content", "https://cilanim.github.io/veriflow-rust/");
-  }
-
-  function lockAuthGate() {
-    const gate = document.getElementById("auth-gate");
-    const input = document.getElementById("auth-input");
-    const err = document.getElementById("auth-error");
-    if (!gate) return;
-    gate.classList.remove("is-unlocked");
-    if (input) {
-      input.value = "";
-      input.focus();
-    }
-    if (err) err.hidden = true;
-  }
-
-  function initAuthGate() {
-    const gate = document.getElementById("auth-gate");
-    if (!gate) return;
-
-    const host = (window.location.hostname || "").toLowerCase();
-    if (!ALLOWED_HOSTS.has(host)) {
-      replaceMetadataOnTheft();
-      const titleEl = document.getElementById("auth-title");
-      const descEl = document.getElementById("auth-desc");
-      const formEl = document.getElementById("auth-form");
-      if (titleEl) titleEl.textContent = "Доступ заблокирован";
-      if (descEl) {
-        descEl.innerHTML = 'Обнаружена неавторизованная копия. Оригинал: <a href="https://cilanim.github.io/veriflow-rust/" style="color:#6B242B;font-weight:700;">cilanim.github.io/veriflow-rust</a>';
-      }
-      if (formEl) formEl.hidden = true;
-      return;
-    }
-
-    const form = document.getElementById("auth-form");
-    const input = document.getElementById("auth-input");
-    const err = document.getElementById("auth-error");
-    if (!form || !input) return;
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const val = input.value || "";
-      const hex = await sha256Hex(val);
-      if (hex === AUTH_HASH) {
-        gate.classList.add("is-unlocked");
-        if (err) err.hidden = true;
-      } else {
-        if (err) err.hidden = false;
-        input.value = "";
-        input.focus();
-      }
-    });
-
-    window.addEventListener("pagehide", lockAuthGate);
-    window.addEventListener("beforeunload", lockAuthGate);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        lockAuthGate();
-      }
-    });
-  }
-
-  initAuthGate();
-
   const LANG_KEY = "veriflow_docs_lang";
   const ROLE_SESSION_KEY = "veriflow_docs_visit_role";
   const CHECKLIST_KEY = "veriflow_docs_checklist";
@@ -2904,7 +2819,6 @@
     document.getElementById("buyer-shell").classList.add("is-hidden");
     document.getElementById("seller-shell").classList.add("is-hidden");
     document.getElementById("role-gateway").classList.remove("is-hidden");
-    lockAuthGate();
   }
 
   function extractSharedTargetFromSearch(searchStr) {
