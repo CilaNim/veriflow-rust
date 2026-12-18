@@ -1,4 +1,4 @@
-const API_URL = "https://veriflow-backend-rukq.onrender.com/api/v1/check";
+const API_URL = "https://veriflow-backend-rukq.onrender.com/api/v1/public/inspect";
 
 let activeUrl = "";
 
@@ -35,12 +35,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: activeUrl, mode: "buyer" })
+        body: JSON.stringify({ target: activeUrl })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 
-      const score = Math.round(data.trust_score ?? data.score ?? 50);
+      const score = Math.round(data.trust_score ?? (100 - (data.risk_score ?? 50)));
       const verdict = (data.verdict || (score >= 70 ? "SAFE" : score >= 40 ? "CAUTION" : "SCAM")).toUpperCase();
 
       verdictBadge.textContent = verdict;
@@ -48,7 +48,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       scoreNum.textContent = `${score} / 100`;
 
       reasonsList.innerHTML = "";
-      const factors = data.factors || data.reasons || data.risks || [];
+      const factors = data.buyer_risks || data.factors || data.reasons || data.risks || [];
       factors.slice(0, 4).forEach((f) => {
         const li = document.createElement("li");
         li.textContent = typeof f === "string" ? f : (f.title || f.description || JSON.stringify(f));
